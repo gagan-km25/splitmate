@@ -114,7 +114,7 @@ router.get('/:groupId/analytics', memberAsGroup, (req, res) => {
 router.get('/:groupId/settlements', memberAsGroup, (req, res) => {
   const rows = db
     .prepare(
-      `SELECT st.id, st.group_id, st.from_user_id, st.to_user_id, st.amount_paise, st.note, st.settled_at,
+      `SELECT st.id, st.group_id, st.from_user_id, st.to_user_id, st.amount_paise, st.note, st.settled_at, st.created_by,
               uf.name AS from_name, ut.name AS to_name
        FROM settlements st
        JOIN users uf ON uf.id = st.from_user_id
