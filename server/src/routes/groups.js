@@ -12,11 +12,12 @@ import {
 import { ApiError, badRequest, conflict, forbidden, memberNotFound } from '../utils/errors.js';
 import { requireBody, requireString, optionalString, requireEmail } from '../utils/validate.js';
 import expensesRouter from './expenses.js';
+import settlementsRouter from './settlements.js';
 
 const router = Router();
 
 // Balance of the caller in one group, in integer paise:
-// paid - owed + settlements received - settlements sent.
+// paid - owed - settlements received + settlements sent.
 const MY_BALANCE_SQL = `
   (
     COALESCE((SELECT SUM(e.amount_paise) FROM expenses e
@@ -24,9 +25,9 @@ const MY_BALANCE_SQL = `
     - COALESCE((SELECT SUM(s.share_paise) FROM expense_splits s
                 JOIN expenses e2 ON e2.id = s.expense_id
                 WHERE e2.group_id = g.id AND s.user_id = ?), 0)
-    + COALESCE((SELECT SUM(st.amount_paise) FROM settlements st
+    - COALESCE((SELECT SUM(st.amount_paise) FROM settlements st
                 WHERE st.group_id = g.id AND st.to_user_id = ?), 0)
-    - COALESCE((SELECT SUM(st2.amount_paise) FROM settlements st2
+    + COALESCE((SELECT SUM(st2.amount_paise) FROM settlements st2
                 WHERE st2.group_id = g.id AND st2.from_user_id = ?), 0)
   ) AS my_balance_paise`;
 
@@ -151,7 +152,8 @@ router.delete('/:groupId/members/:userId', requireAuth, groupMemberGuard(memberN
   res.status(204).end();
 });
 
-// /api/groups/:groupId/expenses/...
+// /api/groups/:groupId/expenses/... and balances, analytics, settlements
 router.use('/:groupId/expenses', expensesRouter);
+router.use('/', settlementsRouter);
 
 export default router;
