@@ -155,19 +155,19 @@ router.get('/', (req, res) => {
 
   const where = ['e.group_id = ?'];
   const params = [req.group.id];
-  if (req.query.category !== undefined) {
+  if (req.query.category) {
     where.push('e.category = ?');
     params.push(requireString(req.query.category, 'category', { min: 1, max: 40 }));
   }
-  if (req.query.from !== undefined) {
+  if (req.query.from) {
     where.push('e.expense_date >= ?');
     params.push(requireDate(req.query.from, 'from'));
   }
-  if (req.query.to !== undefined) {
+  if (req.query.to) {
     where.push('e.expense_date <= ?');
     params.push(requireDate(req.query.to, 'to'));
   }
-  if (req.query.q !== undefined) {
+  if (req.query.q) {
     const q = requireString(req.query.q, 'q', { min: 1, max: 100 });
     where.push("e.description LIKE ? ESCAPE '\\'");
     params.push(`%${escapeLike(q)}%`);

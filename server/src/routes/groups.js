@@ -139,13 +139,13 @@ router.delete('/:groupId/members/:userId', requireAuth, groupMemberGuard(memberN
     if (soleOwner) {
       throw conflict('You are the sole owner — promote another member to owner before leaving');
     }
+  } else if (!callerIsAdmin) {
+    throw forbidden('Only group admins or the owner can remove members');
   } else if (target.role === 'owner') {
     if (!callerIsOwner) throw forbidden('Only the group owner can remove an owner');
     if (soleOwner) throw conflict('The group must always keep at least one owner');
   } else if (target.role === 'admin') {
     if (!callerIsOwner) throw forbidden('Only the group owner can remove an admin');
-  } else if (!callerIsAdmin) {
-    throw forbidden('Only group admins or the owner can remove members');
   }
 
   db.prepare('DELETE FROM group_members WHERE group_id = ? AND user_id = ?').run(req.group.id, targetId);

@@ -1,0 +1,184 @@
+# SplitMate
+
+Split expenses with friends, flatmates, and coworkers — in **integer paise**, never floats.
+Node.js + Express 5 + SQLite (better-sqlite3) on the backend, React 19 + Vite 8 + Recharts on the frontend.
+
+## Features
+
+- **Groups** with owners, admins, and members; strict membership isolation on every route.
+- **Expenses** with three split types:
+  - **Equal** — deterministic remainder (+1 paise to the first `r` participants ordered by `user_id`).
+  - **Exact** — per-member amounts that must add up to the total exactly.
+  - **Percent** — percentage strings parsed to integer basis points (must sum to exactly 10000 bp), zero float math.
+- **Balances & settlement engine** — greedy min-cash-flow suggestion (largest debtor ↔ largest creditor, tie-break by `user_id`), plus a ledger of recorded settlements.
+- **Analytics** — total spend, category breakdown, monthly trend (in `APP_TIMEZONE`), and paid-vs-share per member, charted with Recharts.
+- **Demo seed** — a Goa trip, flat 42's rent and bills, and an office lunch club with realistic ₹ amounts.
+
+## Security guarantees
+
+- Passwords hashed with `bcryptjs` (`BCRYPT_ROUNDS`, default 12). `password_hash` is **never** returned by any API.
+- JWT (`jsonwebtoken`) with a **required** `JWT_SECRET` — the server refuses to start without a 32+ character secret (except in tests).
+- `GET /api/auth/me` re-checks the user still exists on every call; stale tokens for deleted accounts are rejected.
+- Login returns one generic *"Invalid email or password"* for unknown emails and wrong passwords — no account enumeration.
+- **Identical 404s**: a nonexistent resource and a resource you're not allowed to see return the *same* HTTP status and *same* JSON body (`{"error":"Group not found"}`, `"Expense not found"`, `"Settlement not found"`, `"Member not found"` per URL scope). The API never leaks which IDs exist. `403` is used only for verified members attempting admin-only actions.
+- Helmet, a strict CORS allowlist (`CORS_ORIGINS`), and a 100 kb JSON body limit; the centralized error handler never leaks stack traces or raw SQLite errors.
+- Parameterized SQL everywhere — no string interpolation of user values, ever.
+
+## Integer-paise design
+
+- **Zero** `REAL`/`FLOAT`/`NUMERIC` columns exist in the schema — every monetary column is `INTEGER *_paise` with `CHECK` constraints (positive, capped at 10¹⁵ paise = ₹10 trillion).
+- Rupee input strings are parsed with strict decimal grammar: `"19.99" → 1999`, rejecting signs, commas, exponents, >2 decimal places, `NaN`/`Infinity`, and out-of-range values. `parseFloat(x) * 100` appears nowhere.
+- Invariants maintained in transactions and asserted at runtime:
+  - `SUM(expense_splits.share_paise)` per expense **===** `expenses.amount_paise`
+  - `SUM(net balances)` per group **===** `0`
+- All UI money renders through `Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })`.
+- Database pragmas: `foreign_keys = ON`, `journal_mode = WAL`, `busy_timeout = 5000`.
+
+## Project layout
+
+```
+SplitMate/
+├── client/                 # React 19 + Vite 8 (plain JSX, no TypeScript)
+│   └── src/
+│       ├── api.js          # fetch wrapper, JWT persistence, 401 → login redirect
+│       ├── auth.jsx        # auth context (login/register/logout/me)
+│       ├── utils/money.js  # client twin of the server's paise math
+│       └── components/     # Login, Register, Dashboard, GroupDetail tabs, modals
+└── server/
+    ├── src/
+    │   ├── app.js          # Express 5 wiring: Helmet, CORS, /api/health, SPA fallback
+    │   ├── index.js        # listen + clean SIGINT/SIGTERM DB close
+    │   ├── seed.js         # idempotent demo data (balance sums asserted === 0)
+    │   ├── config.js       # env loading; hard JWT_SECRET requirement
+    │   ├── db.js           # better-sqlite3 + pragmas + schema migration
+    │   ├── schema.sql      # INTEGER-paise schema, CHECKs, indexes
+    │   ├── middleware/     # requireAuth, groupMemberGuard(role/scoped 404s)
+    │   ├── routes/         # auth, groups, expenses, settlements/balances/analytics
+    │   ├── services/       # splits.js (split math), settlement.js (balances + greedy)
+    │   └── utils/          # errors.js, money.js, validate.js
+    └── test/               # node:test + supertest, temp DB per suite
+```
+
+## Local setup (Windows / PowerShell)
+
+Requirements: Node.js 20+ (built on Node 26), npm.
+
+```powershell
+git clone <your-repo-url> SplitMate
+cd SplitMate
+
+# 1. install everything (server + client)
+npm run install:all
+
+# 2. configure environment
+Copy-Item .env.example server\.env
+#   then edit server\.env and set JWT_SECRET to a long random string, e.g.:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))" > tmp ; # paste into JWT_SECRET
+
+# 3. seed demo data (creates server\data\splitmate.db)
+npm run seed
+
+# 4a. development — two terminals:
+npm run dev:server     # API on http://127.0.0.1:3001
+npm run dev:client     # Vite dev server on http://localhost:5173 (proxies /api)
+
+# 4b. production-ish — one process serving the built client:
+npm run build:client
+npm start              # http://127.0.0.1:3001 serves client/dist + API
+
+# tests
+npm test               # node:test suite (temp SQLite DBs, never touches ./data)
+```
+
+### Demo logins (after `npm run seed`)
+
+Password for every account: **`Demo@1234!`**
+
+| Email | Name | Notes |
+|---|---|---|
+| `aarav@demo.in` | Aarav Sharma | owns "Goa Trip Dec 2026" |
+| `priya@demo.in` | Priya Nair | owns "Flat 42 — Rent & Bills" |
+| `rohan@demo.in` | Rohan Gupta | |
+| `meera@demo.in` | Meera Iyer | owns "Office Lunch Club" |
+| `vikram@demo.in` | Vikram Rao | |
+| `sneha@demo.in` | Sneha Kulkarni | |
+
+## Environment variables (server/.env)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `JWT_SECRET` | *(required)* | 32+ chars; server refuses to start without it |
+| `JWT_EXPIRES_IN` | `7d` | token lifetime |
+| `PORT` | `3001` | API port |
+| `HOST` | `127.0.0.1` | bind address |
+| `DB_PATH` | `./data/splitmate.db` | SQLite file (created if missing) |
+| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | comma-separated allowlist |
+| `BCRYPT_ROUNDS` | `12` | password hashing cost (lower in tests) |
+| `APP_TIMEZONE` | `Asia/Kolkata` | reporting timezone for analytics |
+
+## npm scripts (root)
+
+| Script | What it does |
+|---|---|
+| `npm run install:all` | installs server and client dependencies |
+| `npm run dev:server` | `node --watch` API server |
+| `npm run dev:client` | Vite dev server with `/api` proxy |
+| `npm run build:client` | production build into `client/dist` |
+| `npm start` | API + static client on `PORT` |
+| `npm run seed` | idempotent demo data |
+| `npm test` | server test suite (76 tests) |
+
+## API summary
+
+All routes are JSON, authenticated via `Authorization: Bearer <jwt>`.
+
+### Auth
+- `POST /api/auth/register` — `{name, email, password}` → `{token, user}`
+- `POST /api/auth/login` — `{email, password}` → `{token, user}`
+- `GET /api/auth/me` → `{user}` (verifies the account still exists)
+
+### Groups (`/api/groups`)
+- `POST /` `{name, description?}` — atomic group + owner membership
+- `GET /` — caller's groups with `member_count` and `my_balance_paise`
+- `GET /:groupId` — group + members (404 for nonexistent *and* non-member)
+- `PATCH /:groupId` — owner/admin
+- `DELETE /:groupId` — owner
+- `POST /:groupId/members` `{email}` — owner/admin, registered users only
+- `DELETE /:groupId/members/:userId` — role-aware; sole owner cannot be removed
+
+### Expenses (`/api/groups/:groupId/expenses`)
+- `GET /` — `page`, `limit` (≤100), `category`, `from`, `to` (YYYY-MM-DD), `q` (search)
+- `POST /` — `{description, amount, category?, expense_date, paid_by?, split_type, participants? | shares?}`
+  - equal → `participants: [userId]` (default: all members)
+  - exact → `shares: [{user_id, amount_paise}]` (sum must equal the amount)
+  - percent → `shares: [{user_id, percent: "33.33"}]` (must sum to 100%)
+- `GET|PUT|DELETE /:expenseId` — payer/creator or group admin may modify; all writes atomic
+
+### Balances, settlements, analytics (`/api/groups/:groupId/...`)
+- `GET /balances` — per-member net balances (sum asserted 0) + greedy suggested transfers
+- `POST /settlements` `{from_user_id, to_user_id, amount_paise, note?}` — distinct members, positive paise
+- `GET /settlements`, `DELETE /settlements/:settlementId` — creator or group admin
+- `GET /analytics` — total spend, category breakdown, monthly trend, paid-vs-share
+
+### Misc
+- `GET /api/health` — liveness
+
+## Tests
+
+`npm test` runs 76 tests across 7 suites (`node:test` + `supertest`):
+
+- schema audit (zero REAL/FLOAT/NUMERIC columns, pragmas, CHECKs, cascade, FK enforcement)
+- money parser & split-math conservation (equal/exact/percent remainders, BigInt-safe percent math)
+- auth flows + `password_hash` exposure scan on every response
+- atomic rollback (failed expense writes leave zero orphan rows)
+- membership isolation (identical 404 status **and** body for non-member vs nonexistent IDs)
+- greedy settlement conservation (balances sum to 0; suggested transfers settle everyone to 0)
+- analytics accuracy + validation edge cases
+
+Each suite runs in its own process with a throwaway SQLite database in the OS temp dir — `./data/splitmate.db` is never touched.
+
+## Caveats
+
+- The production bundle is a single ~730 kB chunk (Recharts); code-splitting is an easy follow-up.
+- Graceful `SIGINT`/`SIGTERM` shutdown is wired in `server/src/index.js`, but Windows cannot deliver real POSIX signals from Git Bash — verified by code review rather than a signal test.
+- Vite's dev server proxies `/api` to `http://127.0.0.1:3001`; if you change `PORT`, update `client/vite.config.js`.
