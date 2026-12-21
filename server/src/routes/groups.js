@@ -3,6 +3,7 @@ import { db } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import {
   requireGroupMember,
+  groupMemberGuard,
   requireGroupAdmin,
   requireGroupOwner,
   getGroupMemberIds,
@@ -10,6 +11,7 @@ import {
 } from '../middleware/groups.js';
 import { ApiError, badRequest, conflict, forbidden, memberNotFound } from '../utils/errors.js';
 import { requireBody, requireString, optionalString, requireEmail } from '../utils/validate.js';
+import expensesRouter from './expenses.js';
 
 const router = Router();
 
@@ -112,7 +114,9 @@ router.post('/:groupId/members', requireAuth, requireGroupMember, requireGroupAd
   res.status(201).json({ member: { id: user.id, name: user.name, email: user.email, role: 'member' } });
 });
 
-router.delete('/:groupId/members/:userId', requireAuth, requireGroupMember, (req, res) => {
+// Member-scope 404s all say "Member not found", even when the caller cannot
+// see the group at all.
+router.delete('/:groupId/members/:userId', requireAuth, groupMemberGuard(memberNotFound), (req, res) => {
   const targetId = Number(req.params.userId);
   if (!Number.isSafeInteger(targetId) || targetId <= 0) {
     throw memberNotFound();
@@ -146,5 +150,8 @@ router.delete('/:groupId/members/:userId', requireAuth, requireGroupMember, (req
   db.prepare('DELETE FROM group_members WHERE group_id = ? AND user_id = ?').run(req.group.id, targetId);
   res.status(204).end();
 });
+
+// /api/groups/:groupId/expenses/...
+router.use('/:groupId/expenses', expensesRouter);
 
 export default router;

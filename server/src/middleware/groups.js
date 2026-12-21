@@ -23,24 +23,31 @@ export function getGroupMemberMap(groupId) {
 
 // One middleware, one identical 404: a group the caller cannot see (because it
 // does not exist OR because they are not a member) is indistinguishable.
-export function requireGroupMember(req, res, next) {
-  const groupId = Number(req.params.groupId);
-  if (!Number.isSafeInteger(groupId) || groupId <= 0) {
-    return next(groupNotFound());
-  }
-  const row = db
-    .prepare(
-      `SELECT g.id, g.name, g.description, g.created_by, g.created_at, gm.role AS my_role
-       FROM groups g JOIN group_members gm ON gm.group_id = g.id
-       WHERE g.id = ? AND gm.user_id = ?`
-    )
-    .get(groupId, req.user.id);
-  if (!row) {
-    return next(groupNotFound());
-  }
-  req.group = row;
-  next();
+// The message comes from the innermost resource scope, so nested routers pass
+// their own notFound factory (e.g. expenses use "Expense not found" for every
+// 404 under /expenses, never a different message for non-member callers).
+export function groupMemberGuard(notFound = groupNotFound) {
+  return function requireGroupMember(req, res, next) {
+    const groupId = Number(req.params.groupId);
+    if (!Number.isSafeInteger(groupId) || groupId <= 0) {
+      return next(notFound());
+    }
+    const row = db
+      .prepare(
+        `SELECT g.id, g.name, g.description, g.created_by, g.created_at, gm.role AS my_role
+         FROM groups g JOIN group_members gm ON gm.group_id = g.id
+         WHERE g.id = ? AND gm.user_id = ?`
+      )
+      .get(groupId, req.user.id);
+    if (!row) {
+      return next(notFound());
+    }
+    req.group = row;
+    next();
+  };
 }
+
+export const requireGroupMember = groupMemberGuard();
 
 export function requireGroupAdmin(req, res, next) {
   if (req.group.my_role !== 'admin' && req.group.my_role !== 'owner') {
