@@ -1,6 +1,7 @@
 /* SplitMate — single stylesheet, light + dark via [data-theme]. */
 
 :root {
+  color-scheme: light;
   --bg: #f4f5fa;
   --card: #ffffff;
   --text: #1a1f36;
@@ -17,6 +18,7 @@
 }
 
 [data-theme='dark'] {
+  color-scheme: dark;
   --bg: #0e1220;
   --card: #171d30;
   --text: #e8ebf5;
@@ -388,6 +390,19 @@ select:focus {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
   border-color: var(--primary);
+}
+
+/* Native date-picker chrome follows color-scheme (light/dark above), which
+   paints the calendar icon crisp per theme and themes the popup; the rule
+   below just keeps the indicator clearly visible and clickable. Applies to
+   every input[type='date'], including the Add/Edit Expense modal. */
+input[type='date']::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.9;
+}
+
+input[type='date']::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
 }
 
 label {

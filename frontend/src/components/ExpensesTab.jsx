@@ -93,6 +93,16 @@ export default function ExpensesTab({ groupId, members, myRole, me, onChanged })
 
   const canModify = (e) => e.paid_by === me.id || myRole === 'owner' || myRole === 'admin';
 
+  const hasFilters = q !== '' || category !== '' || from !== '' || to !== '';
+
+  function clearFilters() {
+    setQ('');
+    setCategory('');
+    setFrom('');
+    setTo('');
+    setPage(1);
+  }
+
   return (
     <section>
       <div className="toolbar">
@@ -110,8 +120,13 @@ export default function ExpensesTab({ groupId, members, myRole, me, onChanged })
             <option key={c} value={c}>{c}</option>
           ))}
         </select>
-        <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} aria-label="From date" />
-        <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} aria-label="To date" />
+        <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} aria-label="From date" title="From date" />
+        <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} aria-label="To date" title="To date" />
+        {hasFilters && (
+          <button type="button" className="btn" onClick={clearFilters} title="Reset all filters">
+            Clear
+          </button>
+        )}
         <span className="spacer" />
         <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
           <Plus size={16} /> Add expense
