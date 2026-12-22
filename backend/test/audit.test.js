@@ -52,7 +52,7 @@ await createExpense(api, ax, W, {
   participants: [ax.id, bx.id, cx.id],
 });
 // B paid 60.00 equal B/C -> 3000 paise each.
-await createExpense(api, bx, W, {
+const bCabExpense = await createExpense(api, bx, W, {
   description: 'B cab fare',
   amount: '60.00',
   expense_date: YESTERDAY,
@@ -164,6 +164,63 @@ test('after settling to zero the member can leave (204)', async () => {
   assert.equal(r.status, 204);
   const gone = await api.get(`/api/groups/${W}`).set('Authorization', `Bearer ${bx.token}`);
   assert.equal(gone.status, 404);
+});
+
+// --- editing an expense whose payer has since left the group ----------------
+// Real-world repro: the Edit modal seeded paidBy with the departed member's
+// id; <select value={goneId}> matches no option so the browser DISPLAYS the
+// first member while the stale id is sent, and the server (correctly)
+// rejects with "paid_by must be a member of this group".
+
+test('editing with the departed payer id is still rejected (membership not weakened)', async () => {
+  const r = await api.put(`/api/groups/${W}/expenses/${bCabExpense.id}`).set('Authorization', `Bearer ${ax.token}`).send({
+    description: 'B cab fare',
+    amount: '60.00',
+    expense_date: YESTERDAY,
+    paid_by: bx.id,
+    split_type: 'equal',
+    participants: [ax.id, cx.id, dx.id],
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.error, 'paid_by must be a member of this group');
+});
+
+test('paid_by is strictly parsed: strings and garbage are rejected before membership', async () => {
+  const base = {
+    description: 'B cab fare',
+    amount: '60.00',
+    expense_date: YESTERDAY,
+    split_type: 'equal',
+    participants: [ax.id, cx.id, dx.id],
+  };
+  const numericString = await api.put(`/api/groups/${W}/expenses/${bCabExpense.id}`).set('Authorization', `Bearer ${ax.token}`).send({ ...base, paid_by: String(ax.id) });
+  assert.equal(numericString.status, 400);
+  assert.equal(numericString.body.error, 'paid_by must be an integer');
+
+  const garbage = await api.put(`/api/groups/${W}/expenses/${bCabExpense.id}`).set('Authorization', `Bearer ${ax.token}`).send({ ...base, paid_by: 'abc' });
+  assert.equal(garbage.status, 400);
+  assert.equal(garbage.body.error, 'paid_by must be an integer');
+
+  const nonMember = await api.put(`/api/groups/${W}/expenses/${bCabExpense.id}`).set('Authorization', `Bearer ${ax.token}`).send({ ...base, paid_by: ox.id });
+  assert.equal(nonMember.status, 400);
+  assert.equal(nonMember.body.error, 'paid_by must be a member of this group');
+});
+
+test('edit succeeds with the modal payload shape after payer fallback to a current member', async () => {
+  // Exactly what the fixed Edit modal sends: numeric paid_by clamped to a
+  // current member, participants = rendered (current) member ids only.
+  const r = await api.put(`/api/groups/${W}/expenses/${bCabExpense.id}`).set('Authorization', `Bearer ${ax.token}`).send({
+    description: 'B cab fare (edited)',
+    amount: '60.00',
+    expense_date: YESTERDAY,
+    paid_by: Number(ax.id),
+    split_type: 'equal',
+    participants: [ax.id, cx.id, dx.id],
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.expense.paid_by, ax.id);
+  assert.equal(r.body.expense.splits.length, 3);
+  assert.equal(r.body.expense.splits.reduce((s, x) => s + x.share_paise, 0), 6000);
 });
 
 // --- remainder determinism (FR-3.13) ---------------------------------------

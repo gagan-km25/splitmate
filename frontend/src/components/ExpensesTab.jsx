@@ -212,13 +212,26 @@ export default function ExpensesTab({ groupId, members, myRole, me, onChanged })
 }
 
 function ExpenseModal({ groupId, members, me, expense, onClose, onSaved }) {
+  // Old expenses may reference members who have since left the group. Seeding
+  // state with such an id makes <select> silently display the first option
+  // while the stale id rides along in the payload, so both paidBy and the
+  // participant set must be clamped to current members on init.
+  const memberIds = new Set(members.map((m) => m.id));
   const [description, setDescription] = useState(expense?.description ?? '');
   const [amountStr, setAmountStr] = useState(expense ? paiseToRupeeString(expense.amount_paise) : '');
   const [category, setCategory] = useState(expense?.category ?? 'Food');
   const [dateStr, setDateStr] = useState(expense?.expense_date ?? todayLocal());
-  const [paidBy, setPaidBy] = useState(expense?.paid_by ?? me.id);
+  const [paidBy, setPaidBy] = useState(() => {
+    if (expense && memberIds.has(expense.paid_by)) return expense.paid_by;
+    if (memberIds.has(me.id)) return me.id;
+    return members[0]?.id;
+  });
   const [splitType, setSplitType] = useState(expense?.split_type ?? 'equal');
-  const [selectedIds, setSelectedIds] = useState(() => new Set(expense ? expense.splits.map((s) => s.user_id) : members.map((m) => m.id)));
+  const [selectedIds, setSelectedIds] = useState(() => {
+    if (!expense) return new Set(members.map((m) => m.id));
+    const current = expense.splits.map((s) => s.user_id).filter((id) => memberIds.has(id));
+    return new Set(current.length > 0 ? current : members.map((m) => m.id));
+  });
   const [exactInputs, setExactInputs] = useState(() => {
     const m = {};
     for (const s of expense?.splits ?? []) m[s.user_id] = paiseToRupeeString(s.share_paise);
@@ -301,11 +314,11 @@ function ExpenseModal({ groupId, members, me, expense, onClose, onSaved }) {
       amount: amountStr.trim(),
       category,
       expense_date: dateStr,
-      paid_by: paidBy,
+      paid_by: Number(paidBy),
       split_type: splitType,
     };
     if (splitType === 'equal') {
-      payload.participants = [...selectedIds];
+      payload.participants = selected.map((m) => m.id);
     } else if (splitType === 'exact') {
       payload.shares = selected.map((m) => ({ user_id: m.id, amount_paise: shares.get(m.id) }));
     } else {
