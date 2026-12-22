@@ -1,4 +1,4 @@
-// Client-side twin of server/src/utils/money.js. All rupee math is done on
+// Client-side twin of backend/src/utils/money.js. All rupee math is done on
 // integer paise via strict string parsing — never floats.
 
 export const MAX_PAISE = 1_000_000_000_000_000;

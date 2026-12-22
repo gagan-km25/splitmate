@@ -38,13 +38,13 @@ Node.js + Express 5 + SQLite (better-sqlite3) on the backend, React 19 + Vite 8 
 
 ```
 SplitMate/
-├── client/                 # React 19 + Vite 8 (plain JSX, no TypeScript)
+├── frontend/               # React 19 + Vite 8 (plain JSX, no TypeScript)
 │   └── src/
 │       ├── api.js          # fetch wrapper, JWT persistence, 401 → login redirect
 │       ├── auth.jsx        # auth context (login/register/logout/me)
-│       ├── utils/money.js  # client twin of the server's paise math
+│       ├── utils/money.js  # frontend twin of the backend's paise math
 │       └── components/     # Login, Register, Dashboard, GroupDetail tabs, modals
-└── server/
+└── backend/
     ├── src/
     │   ├── app.js          # Express 5 wiring: Helmet, CORS, /api/health, SPA fallback
     │   ├── index.js        # listen + clean SIGINT/SIGTERM DB close
@@ -67,24 +67,24 @@ Requirements: Node.js 20+ (built on Node 26), npm.
 git clone <your-repo-url> SplitMate
 cd SplitMate
 
-# 1. install everything (server + client)
+# 1. install everything (backend + frontend)
 npm run install:all
 
 # 2. configure environment
-Copy-Item .env.example server\.env
-#   then edit server\.env and set JWT_SECRET to a long random string, e.g.:
+Copy-Item .env.example backend\.env
+#   then edit backend\.env and set JWT_SECRET to a long random string, e.g.:
 #   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))" > tmp ; # paste into JWT_SECRET
 
-# 3. seed demo data (creates server\data\splitmate.db)
+# 3. seed demo data (creates backend\data\splitmate.db)
 npm run seed
 
 # 4a. development — two terminals:
-npm run dev:server     # API on http://127.0.0.1:3001
-npm run dev:client     # Vite dev server on http://localhost:5173 (proxies /api)
+npm run dev:backend    # API on http://127.0.0.1:3001
+npm run dev:frontend   # Vite dev server on http://localhost:5173 (proxies /api)
 
 # 4b. production-ish — one process serving the built client:
-npm run build:client
-npm start              # http://127.0.0.1:3001 serves client/dist + API
+npm run build:frontend
+npm start              # http://127.0.0.1:3001 serves frontend/dist + API
 
 # tests
 npm test               # node:test suite (temp SQLite DBs, never touches ./data)
@@ -103,7 +103,7 @@ Password for every account: **`Demo@1234!`**
 | `vikram@demo.in` | Vikram Rao | |
 | `sneha@demo.in` | Sneha Kulkarni | |
 
-## Environment variables (server/.env)
+## Environment variables (backend/.env)
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -120,13 +120,13 @@ Password for every account: **`Demo@1234!`**
 
 | Script | What it does |
 |---|---|
-| `npm run install:all` | installs server and client dependencies |
-| `npm run dev:server` | `node --watch` API server |
-| `npm run dev:client` | Vite dev server with `/api` proxy |
-| `npm run build:client` | production build into `client/dist` |
+| `npm run install:all` | installs backend and frontend dependencies |
+| `npm run dev:backend` | `node --watch` API server |
+| `npm run dev:frontend` | Vite dev server with `/api` proxy |
+| `npm run build:frontend` | production build into `frontend/dist` |
 | `npm start` | API + static client on `PORT` |
 | `npm run seed` | idempotent demo data |
-| `npm test` | server test suite (76 tests) |
+| `npm test` | backend test suite (77 tests) |
 
 ## API summary
 
@@ -165,7 +165,7 @@ All routes are JSON, authenticated via `Authorization: Bearer <jwt>`.
 
 ## Tests
 
-`npm test` runs 76 tests across 7 suites (`node:test` + `supertest`):
+`npm test` runs 77 tests across 7 suites (`node:test` + `supertest`):
 
 - schema audit (zero REAL/FLOAT/NUMERIC columns, pragmas, CHECKs, cascade, FK enforcement)
 - money parser & split-math conservation (equal/exact/percent remainders, BigInt-safe percent math)
@@ -180,5 +180,5 @@ Each suite runs in its own process with a throwaway SQLite database in the OS te
 ## Caveats
 
 - The production bundle is a single ~730 kB chunk (Recharts); code-splitting is an easy follow-up.
-- Graceful `SIGINT`/`SIGTERM` shutdown is wired in `server/src/index.js`, but Windows cannot deliver real POSIX signals from Git Bash — verified by code review rather than a signal test.
-- Vite's dev server proxies `/api` to `http://127.0.0.1:3001`; if you change `PORT`, update `client/vite.config.js`.
+- Graceful `SIGINT`/`SIGTERM` shutdown is wired in `backend/src/index.js`, but Windows cannot deliver real POSIX signals from Git Bash — verified by code review rather than a signal test.
+- Vite's dev server proxies `/api` to `http://127.0.0.1:3001`; if you change `PORT`, update `frontend/vite.config.js`.

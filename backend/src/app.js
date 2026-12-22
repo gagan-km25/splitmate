@@ -10,7 +10,7 @@ import authRouter from './routes/auth.js';
 import groupsRouter from './routes/groups.js';
 
 const moduleDir = path.dirname(fileURLToPath(import.meta.url));
-const clientDist = path.resolve(moduleDir, '../../client/dist');
+const frontendDist = path.resolve(moduleDir, '../../frontend/dist');
 
 export function createApp() {
   const app = express();
@@ -45,11 +45,11 @@ export function createApp() {
 
   // Serve the built client in production. Express 5 has no bare '*' routes —
   // a terminal app.use fallback that skips /api/* does the SPA rewrite.
-  if (fs.existsSync(path.join(clientDist, 'index.html'))) {
-    app.use(express.static(clientDist));
+  if (fs.existsSync(path.join(frontendDist, 'index.html'))) {
+    app.use(express.static(frontendDist));
     app.use((req, res, next) => {
       if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
-      res.sendFile(path.join(clientDist, 'index.html'));
+      res.sendFile(path.join(frontendDist, 'index.html'));
     });
   }
 
