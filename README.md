@@ -5,14 +5,27 @@ Node.js + Express 5 + SQLite (better-sqlite3) on the backend, React 19 + Vite 8 
 
 ## Features
 
-- **Groups** with owners, admins, and members; strict membership isolation on every route.
+- **Groups** with owners, admins, and members; strict membership isolation on every route. Members (or admins removing someone) **cannot leave at a non-zero balance** — `409` until settled to zero.
 - **Expenses** with three split types:
-  - **Equal** — deterministic remainder (+1 paise to the first `r` participants ordered by `user_id`).
+  - **Equal** — deterministic remainder (+1 paise to the first `r` participants ordered by `user_id`; ₹100 / 3 → `3334 + 3333 + 3333`).
   - **Exact** — per-member amounts that must add up to the total exactly.
-  - **Percent** — percentage strings parsed to integer basis points (must sum to exactly 10000 bp), zero float math.
-- **Balances & settlement engine** — greedy min-cash-flow suggestion (largest debtor ↔ largest creditor, tie-break by `user_id`), plus a ledger of recorded settlements.
+  - **Percent** — percentage strings parsed to integer basis points (must sum to exactly 10000 bp; `33.33 + 33.33 + 33.34` passes, `33.3 × 3` is rejected), zero float math.
+  - Expense dates must be **real calendar dates** (`2026-02-30` rejected) and **not in the future** (`APP_TIMEZONE`).
+  - Editing can include members who joined after the expense; splits are replaced atomically.
+- **Balances & settlement engine** — net positions (paid − owed − received + sent, always summing to 0) and a greedy min-cash-flow plan (largest debtor ↔ largest creditor, tie-break by `user_id`; ≤ n−1 transfers; the true minimum-transfer problem is NP-hard — see `docs/settlement-algorithm.md` for the counterexample). Plan is served at both `GET /:id/balances` and `GET /:id/settlement`, plus a ledger of recorded settlements.
 - **Analytics** — total spend, category breakdown, monthly trend (in `APP_TIMEZONE`), and paid-vs-share per member, charted with Recharts.
+- **UI** — live split preview shows exact integer paise alongside ₹ before submitting; every balance and amount renders via `Intl.NumberFormat('en-IN')`.
 - **Demo seed** — a Goa trip, flat 42's rent and bills, and an office lunch club with realistic ₹ amounts.
+
+## Documentation
+
+| Doc | Contents |
+|---|---|
+| `docs/requirements.md` | Full FR/security/NFR traceability matrix → routes, files, tests; intentional-differences register |
+| `docs/api-reference.md` | Every endpoint: auth/role rules, JSON examples, status codes, exact error formats |
+| `docs/database-design.md` | Schema specs, constraints/indexes, integer-paise rationale, Mermaid ER diagram |
+| `docs/settlement-algorithm.md` | Net-balance formula, greedy walkthrough, worked example, complexity, NP-hard limitation |
+| `docs/test-plan.md` | Test strategy, no-`.env` harness proof, coverage map of all 107 checks, manual UI checklist, security matrix |
 
 ## Security guarantees
 
@@ -126,7 +139,7 @@ Password for every account: **`Demo@1234!`**
 | `npm run build:frontend` | production build into `frontend/dist` |
 | `npm start` | API + static client on `PORT` |
 | `npm run seed` | idempotent demo data |
-| `npm test` | backend test suite (77 tests) |
+| `npm test` | backend test suite (107 checks) |
 
 ## API summary
 
@@ -143,8 +156,8 @@ All routes are JSON, authenticated via `Authorization: Bearer <jwt>`.
 - `GET /:groupId` — group + members (404 for nonexistent *and* non-member)
 - `PATCH /:groupId` — owner/admin
 - `DELETE /:groupId` — owner
-- `POST /:groupId/members` `{email}` — owner/admin, registered users only
-- `DELETE /:groupId/members/:userId` — role-aware; sole owner cannot be removed
+- `POST /:groupId/members` `{email}` — owner/admin, registered users only (`404` unknown email, `409` already a member)
+- `DELETE /:groupId/members/:userId` — role-aware; sole owner cannot be removed; **`409` while the target's balance is non-zero** (settle to zero first, works for self-leave too)
 
 ### Expenses (`/api/groups/:groupId/expenses`)
 - `GET /` — `page`, `limit` (≤100), `category`, `from`, `to` (YYYY-MM-DD), `q` (search)
@@ -156,6 +169,7 @@ All routes are JSON, authenticated via `Authorization: Bearer <jwt>`.
 
 ### Balances, settlements, analytics (`/api/groups/:groupId/...`)
 - `GET /balances` — per-member net balances (sum asserted 0) + greedy suggested transfers
+- `GET /settlement` — singular alias returning the identical plan body
 - `POST /settlements` `{from_user_id, to_user_id, amount_paise, note?}` — distinct members, positive paise
 - `GET /settlements`, `DELETE /settlements/:settlementId` — creator or group admin
 - `GET /analytics` — total spend, category breakdown, monthly trend, paid-vs-share
@@ -165,17 +179,18 @@ All routes are JSON, authenticated via `Authorization: Bearer <jwt>`.
 
 ## Tests
 
-`npm test` runs 77 tests across 7 suites (`node:test` + `supertest`):
+`npm test` runs 107 checks across 9 suites (`node:test` + `supertest`):
 
 - schema audit (zero REAL/FLOAT/NUMERIC columns, pragmas, CHECKs, cascade, FK enforcement)
 - money parser & split-math conservation (equal/exact/percent remainders, BigInt-safe percent math)
 - auth flows + `password_hash` exposure scan on every response
-- atomic rollback (failed expense writes leave zero orphan rows)
-- membership isolation (identical 404 status **and** body for non-member vs nonexistent IDs)
-- greedy settlement conservation (balances sum to 0; suggested transfers settle everyone to 0)
+- atomic rollback (failed expense writes leave zero orphan rows, incl. forced mid-transaction failures)
+- membership isolation (identical 404 status **and** body for non-member vs nonexistent IDs, swept across every group-scoped endpoint)
+- balance-gated membership (remove/leave at non-zero balance → 409) + greedy settlement conservation
+- date validation (real calendar dates, no future dates) and identity-spoofing rejection
 - analytics accuracy + validation edge cases
 
-Each suite runs in its own process with a throwaway SQLite database in the OS temp dir — `./data/splitmate.db` is never touched.
+Each suite runs in its own process with a throwaway SQLite database in the OS temp dir — `./data/splitmate.db` is never touched, and the suite passes with **no `.env` file at all** (harness-injected `JWT_SECRET`/`DB_PATH`). Full coverage map: `docs/test-plan.md`.
 
 ## Caveats
 
