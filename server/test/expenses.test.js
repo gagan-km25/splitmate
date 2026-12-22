@@ -258,3 +258,35 @@ test('updating an expense with a non-member participant rolls back completely', 
   assert.equal(rowCount('expenses'), before.expenses);
   assert.equal(rowCount('expense_splits'), before.splits);
 });
+
+test('PUT accepts a member added after the expense was created; balances sum to 0', async () => {
+  const g = await createGroup(api, a, 'Late Joiner Group');
+  addMember(api, a, g.id, 'bhola@t.test');
+  const e = await createExpense(api, a, g.id, {
+    description: 'Dinner at Socials Hebbal',
+    amount: '5312.00',
+    expense_date: '2026-12-21',
+    split_type: 'equal',
+  });
+  assert.equal(e.splits.length, 2, 'created with only the two members present at the time');
+
+  addMember(api, a, g.id, 'chitra@t.test');
+
+  const updated = await api.put(`/api/groups/${g.id}/expenses/${e.id}`).set('Authorization', `Bearer ${a.token}`).send({
+    description: 'Dinner at Socials Hebbal',
+    amount: '5312.00',
+    expense_date: '2026-12-21',
+    split_type: 'equal',
+    participants: [a.id, b.id, c.id],
+  });
+  assert.equal(updated.status, 200);
+  const splits = updated.body.expense.splits;
+  assert.equal(splits.length, 3);
+  assert.deepEqual(splits.map((s) => [s.user_id, s.share_paise]), [[a.id, 177067], [b.id, 177067], [c.id, 177066]]);
+  assert.equal(splits.reduce((s, x) => s + x.share_paise, 0), 531200, 'integer paise sum exactly to amount');
+
+  const bal = await api.get(`/api/groups/${g.id}/balances`).set('Authorization', `Bearer ${a.token}`);
+  assert.equal(bal.status, 200);
+  assert.deepEqual(bal.body.balances.map((x) => x.user_id).sort(), [a.id, b.id, c.id].sort());
+  assert.equal(bal.body.balances.reduce((s, x) => s + x.balance_paise, 0), 0, 'net balances conserved');
+});

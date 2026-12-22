@@ -719,19 +719,32 @@ td .icon-btn {
   gap: 10px;
 }
 
+/* Pin each element to its column so the ₹ preview stays right-aligned even
+   when the split-input is not rendered (Equal / Percent tabs). */
 .split-row .check-label {
+  grid-column: 1;
   flex-direction: row;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
   color: var(--text);
   font-size: 0.92rem;
 }
 
-.split-input {
+/* Opt out of `.modal form label input { width: 100% }`: a stretched checkbox
+   pushes the member name onto a second line. */
+.split-row input[type='checkbox'] {
+  width: auto;
+  flex-shrink: 0;
+}
+
+.split-row .split-input {
+  grid-column: 2;
   width: 100%;
 }
 
-.share-preview {
+.split-row .share-preview {
+  grid-column: 3;
   font-size: 0.9rem;
   text-align: right;
   font-variant-numeric: tabular-nums;

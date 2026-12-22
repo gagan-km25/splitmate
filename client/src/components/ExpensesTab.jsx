@@ -380,7 +380,6 @@ function ExpenseModal({ groupId, members, me, expense, onClose, onSaved }) {
                   type="checkbox"
                   checked={selectedIds.has(m.id)}
                   onChange={() => toggleMember(m.id)}
-                  disabled={Boolean(expense)}
                 />
                 {m.name}
               </label>
