@@ -81,7 +81,7 @@ function parseExpensePayload(req, { fallbackPaidBy }) {
     body.category === undefined || body.category === null
       ? 'Other'
       : requireString(body.category, 'category', { min: 1, max: 40 });
-  const expenseDate = requireDate(body.expense_date, 'expense_date');
+  const expenseDate = requireDate(body.expense_date, 'expense_date', { notFuture: true });
   const amountPaise = parseRupeesToPaise(body.amount, 'amount');
   const splitType = requireOneOf(
     body.split_type === undefined ? 'equal' : body.split_type,

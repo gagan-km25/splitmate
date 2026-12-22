@@ -414,8 +414,8 @@ function ExpenseModal({ groupId, members, me, expense, onClose, onSaved }) {
         {splitError && <ErrorBanner message={splitError} />}
         {amountPaise != null && !splitError && shares && (
           <p className="muted">
-            {formatPaiseINR(amountPaise)} splits into{' '}
-            {[...shares.entries()].map(([uid, p]) => `${members.find((m) => m.id === uid)?.name}: ${formatPaiseINR(p)}`).join(', ')}
+            {formatPaiseINR(amountPaise)} ({amountPaise} paise) splits into{' '}
+            {[...shares.entries()].map(([uid, p]) => `${members.find((m) => m.id === uid)?.name}: ${formatPaiseINR(p)} (${p} paise)`).join(', ')}
           </p>
         )}
         <ErrorBanner message={error} />

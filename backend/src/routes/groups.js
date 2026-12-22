@@ -11,6 +11,7 @@ import {
 } from '../middleware/groups.js';
 import { ApiError, badRequest, conflict, forbidden, memberNotFound } from '../utils/errors.js';
 import { requireBody, requireString, optionalString, requireEmail } from '../utils/validate.js';
+import { computeGroupBalances } from '../services/settlement.js';
 import expensesRouter from './expenses.js';
 import settlementsRouter from './settlements.js';
 
@@ -127,7 +128,19 @@ router.delete('/:groupId/members/:userId', requireAuth, groupMemberGuard(memberN
     throw memberNotFound();
   }
 
+  // A member carrying a non-zero balance cannot leave or be removed — doing so
+  // would strand debt/credit on a user with no access to the group. Settlement
+  // first brings the balance to exactly 0.
   const isSelf = targetId === req.user.id;
+  const targetBalance = computeGroupBalances(req.group.id).find((b) => b.user_id === targetId)?.balance_paise ?? 0;
+  if (targetBalance !== 0) {
+    throw conflict(
+      isSelf
+        ? `You still have an unsettled balance of ${targetBalance} paise — settle up to zero before leaving the group`
+        : `${target.name} still has an unsettled balance of ${targetBalance} paise — settle up to zero before removing them`
+    );
+  }
+
   const ownerCount = db
     .prepare("SELECT COUNT(*) AS c FROM group_members WHERE group_id = ? AND role = 'owner'")
     .get(req.group.id).c;

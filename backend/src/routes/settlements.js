@@ -33,11 +33,14 @@ function loadSettlement(req, res, next) {
   next();
 }
 
-router.get('/:groupId/balances', memberAsGroup, (req, res) => {
+// Net positions plus the simplified payer -> receiver plan, shared by
+// GET /:groupId/balances and its singular alias GET /:groupId/settlement —
+// both naming conventions return the identical greedy-planner output.
+function settlementPlan(req) {
   const balances = computeGroupBalances(req.group.id);
   const users = getUserMap(balances.map((b) => b.user_id));
   const transfers = suggestTransfers(balances);
-  res.json({
+  return {
     balances: balances.map((b) => ({
       user_id: b.user_id,
       name: users.get(b.user_id)?.name ?? 'Former member',
@@ -51,7 +54,15 @@ router.get('/:groupId/balances', memberAsGroup, (req, res) => {
       to_name: users.get(t.to_user_id)?.name ?? 'Former member',
       amount_paise: t.amount_paise,
     })),
-  });
+  };
+}
+
+router.get('/:groupId/settlement', memberAsGroup, (req, res) => {
+  res.json(settlementPlan(req));
+});
+
+router.get('/:groupId/balances', memberAsGroup, (req, res) => {
+  res.json(settlementPlan(req));
 });
 
 router.get('/:groupId/analytics', memberAsGroup, (req, res) => {

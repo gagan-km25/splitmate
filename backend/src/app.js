@@ -53,6 +53,12 @@ export function createApp() {
     });
   }
 
+  // Anything unhandled past this point (e.g. POST /unknown, or GET /unknown
+  // without a built frontend) answers JSON — never an HTML error page.
+  app.use((req, res) => {
+    res.status(404).json({ error: 'Not found' });
+  });
+
   // Centralized error handler: no stack traces, no raw SQLite errors.
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {

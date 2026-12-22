@@ -1,4 +1,5 @@
 import { badRequest } from './errors.js';
+import { config } from '../config.js';
 
 export function requireBody(req) {
   if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
@@ -55,10 +56,35 @@ export function requireOneOf(value, name, allowed) {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export function requireDate(value, name) {
+// Date.parse alone is not enough: Node accepts "2026-02-30" by rolling it over
+// to March 1. Round-trip the UTC components to reject impossible dates.
+function isRealCalendarDate(v) {
+  const [y, m, d] = v.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+// Today's calendar date in the app timezone as YYYY-MM-DD (integer-safe string
+// comparison — no Date arithmetic, no floats).
+export function todayInAppTimezone() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: config.appTimezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+export function requireDate(value, name, { notFuture = false } = {}) {
   const v = requireString(value, name, { min: 10, max: 10 });
   if (!DATE_RE.test(v) || Number.isNaN(Date.parse(`${v}T00:00:00Z`))) {
     throw badRequest(`${name} must be a date in YYYY-MM-DD format`);
+  }
+  if (!isRealCalendarDate(v)) {
+    throw badRequest(`${name} must be a real calendar date (${v} does not exist)`);
+  }
+  if (notFuture && v > todayInAppTimezone()) {
+    throw badRequest(`${name} must not be in the future`);
   }
   return v;
 }
