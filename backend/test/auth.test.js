@@ -116,3 +116,73 @@ test('oversized body maps to 413', async () => {
   assert.equal(r.status, 413);
   assert.equal(r.body.error, 'Request body too large');
 });
+
+test('change-password requires authentication', async () => {
+  const r = await api.post('/api/auth/change-password').send({ current_password: 'Whatever1', new_password: 'NewPassword1' });
+  assert.equal(r.status, 401);
+  assert.deepEqual(r.body, { error: 'Unauthorized' });
+});
+
+test('change-password rejects a wrong current password; old password still logs in', async () => {
+  const u = await registerUser(api, 'Pw Wrong', 'pw-wrong@test.com', 'OldPassword1');
+  const r = await api.post('/api/auth/change-password').set('Authorization', `Bearer ${u.token}`).send({
+    current_password: 'WrongCurrent1', new_password: 'NewPassword1',
+  });
+  assert.equal(r.status, 401);
+  assert.equal(r.body.error, 'Current password is incorrect.');
+
+  const stillWorks = await api.post('/api/auth/login').send({ email: 'pw-wrong@test.com', password: 'OldPassword1' });
+  assert.equal(stillWorks.status, 200, 'failed attempt must not change the hash');
+});
+
+test('change-password validates the new password with the signup rule', async () => {
+  const u = await registerUser(api, 'Pw Rule', 'pw-rule@test.com', 'OldPassword1');
+  const auth = { Authorization: `Bearer ${u.token}` };
+  for (const new_password of [undefined, null, 12345678, 'short', 'x'.repeat(201)]) {
+    const r = await api.post('/api/auth/change-password').set(auth).send({ current_password: 'OldPassword1', new_password });
+    assert.equal(r.status, 400, JSON.stringify(new_password));
+    assert.ok(r.body.error, 'error message present');
+  }
+});
+
+test('change-password rejects a new password identical to the current one', async () => {
+  const u = await registerUser(api, 'Pw Same', 'pw-same@test.com', 'SamePass99');
+  const r = await api.post('/api/auth/change-password').set('Authorization', `Bearer ${u.token}`).send({
+    current_password: 'SamePass99', new_password: 'SamePass99',
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.error, 'New password must be different from your current password.');
+});
+
+test('spoofed user_id / email in the body is ignored — only the JWT caller rotates', async () => {
+  const a = await registerUser(api, 'Pw Caller', 'pw-caller@test.com', 'OldPassword1');
+  const b = await registerUser(api, 'Pw Target', 'pw-target@test.com', 'TargetPass1');
+  const r = await api.post('/api/auth/change-password').set('Authorization', `Bearer ${a.token}`).send({
+    current_password: 'OldPassword1',
+    new_password: 'NewPassword1',
+    user_id: b.id,
+    email: b.email,
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.message, 'Password updated successfully.');
+
+  const bUnchanged = await api.post('/api/auth/login').send({ email: 'pw-target@test.com', password: 'TargetPass1' });
+  assert.equal(bUnchanged.status, 200, 'target user password untouched');
+  const bNotRotated = await api.post('/api/auth/login').send({ email: 'pw-target@test.com', password: 'NewPassword1' });
+  assert.equal(bNotRotated.status, 401);
+});
+
+test('change-password happy path: old login fails, new login succeeds', async () => {
+  const u = await registerUser(api, 'Pw Happy', 'pw-happy@test.com', 'OldPassword1');
+  const r = await api.post('/api/auth/change-password').set('Authorization', `Bearer ${u.token}`).send({
+    current_password: 'OldPassword1', new_password: 'NewPassword1',
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.message, 'Password updated successfully.');
+
+  const oldLogin = await api.post('/api/auth/login').send({ email: 'pw-happy@test.com', password: 'OldPassword1' });
+  assert.equal(oldLogin.status, 401);
+  const newLogin = await api.post('/api/auth/login').send({ email: 'pw-happy@test.com', password: 'NewPassword1' });
+  assert.equal(newLogin.status, 200);
+  assert.ok(newLogin.body.token);
+});

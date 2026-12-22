@@ -25,7 +25,7 @@ Node.js + Express 5 + SQLite (better-sqlite3) on the backend, React 19 + Vite 8 
 | `docs/api-reference.md` | Every endpoint: auth/role rules, JSON examples, status codes, exact error formats |
 | `docs/database-design.md` | Schema specs, constraints/indexes, integer-paise rationale, Mermaid ER diagram |
 | `docs/settlement-algorithm.md` | Net-balance formula, greedy walkthrough, worked example, complexity, NP-hard limitation |
-| `docs/test-plan.md` | Test strategy, no-`.env` harness proof, coverage map of all 107 checks, manual UI checklist, security matrix |
+| `docs/test-plan.md` | Test strategy, no-`.env` harness proof, coverage map of all 116 checks, manual UI checklist, security matrix |
 
 ## Security guarantees
 
@@ -139,7 +139,7 @@ Password for every account: **`Demo@1234!`**
 | `npm run build:frontend` | production build into `frontend/dist` |
 | `npm start` | API + static client on `PORT` |
 | `npm run seed` | idempotent demo data |
-| `npm test` | backend test suite (107 checks) |
+| `npm test` | backend test suite (116 checks) |
 
 ## API summary
 
@@ -148,6 +148,7 @@ All routes are JSON, authenticated via `Authorization: Bearer <jwt>`.
 ### Auth
 - `POST /api/auth/register` — `{name, email, password}` → `{token, user}`
 - `POST /api/auth/login` — `{email, password}` → `{token, user}`
+- `POST /api/auth/change-password` — `{current_password, new_password}` → `{message}` (Bearer; verifies the current password, signup password rules, new ≠ current)
 - `GET /api/auth/me` → `{user}` (verifies the account still exists)
 
 ### Groups (`/api/groups`)
@@ -179,7 +180,7 @@ All routes are JSON, authenticated via `Authorization: Bearer <jwt>`.
 
 ## Tests
 
-`npm test` runs 107 checks across 9 suites (`node:test` + `supertest`):
+`npm test` runs 116 checks across 9 suites (`node:test` + `supertest`):
 
 - schema audit (zero REAL/FLOAT/NUMERIC columns, pragmas, CHECKs, cascade, FK enforcement)
 - money parser & split-math conservation (equal/exact/percent remainders, BigInt-safe percent math)

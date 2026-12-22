@@ -48,6 +48,18 @@ Errors: 400 (name length 1-80, invalid email, password < 8 or > 200), **409** `"
 ```
 → `200` same shape as register. Unknown email and wrong password return the **identical** `401 {"error":"Invalid email or password"}` (no account enumeration).
 
+### POST /api/auth/change-password
+Bearer token required. Body keys are snake_case like every other endpoint:
+```json
+{ "current_password": "OldPassword1", "new_password": "NewPassword1" }
+```
+→ `200 {"message": "Password updated successfully."}`
+
+- Identity comes **only** from the verified JWT; any `user_id`/`email` in the body is ignored (never trusted).
+- `new_password` is validated with the exact signup rule (string, 8–200 chars) via the shared `requirePassword` helper; hashing uses the same `BCRYPT_ROUNDS` cost as signup.
+- Errors: `400 {"error":"current_password is required"}` · `400 {"error":"new_password must be at least 8 characters"}` (or `at most 200 characters`) · `400 {"error":"New password must be different from your current password."}` · `401 {"error":"Current password is incorrect."}` · `401 {"error":"Unauthorized"}` (no/invalid token, or the account vanished mid-session).
+- **Stateless JWT note:** existing tokens are not revoked by a rotation — they remain valid until `JWT_EXPIRES_IN` expiry. Only the stored bcrypt hash changes.
+
 ### GET /api/auth/me
 → `200 {"user": {...}}`. Verifies the account still exists on every call; deleted users get `401`.
 Auth errors (missing header, `Token` scheme, garbage, tampered signature) are all `401 {"error":"Unauthorized"}`.

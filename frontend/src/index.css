@@ -677,6 +677,12 @@ td .icon-btn {
   margin-top: 6px;
 }
 
+.password-toggle {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -6px;
+}
+
 .segmented {
   display: flex;
   background: var(--bg);

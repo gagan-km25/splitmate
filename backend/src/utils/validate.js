@@ -47,6 +47,18 @@ export function requireInt(value, name, { min = 1, max = Number.MAX_SAFE_INTEGER
   return value;
 }
 
+// One password rule shared by signup and change-password: a string of
+// 8..200 characters. Messages stay in the standard { error } shape.
+export function requirePassword(value, name = 'password') {
+  if (typeof value !== 'string' || value.length < 8) {
+    throw badRequest(`${name} must be at least 8 characters`);
+  }
+  if (value.length > 200) {
+    throw badRequest(`${name} must be at most 200 characters`);
+  }
+  return value;
+}
+
 export function requireOneOf(value, name, allowed) {
   if (!allowed.includes(value)) {
     throw badRequest(`${name} must be one of: ${allowed.join(', ')}`);

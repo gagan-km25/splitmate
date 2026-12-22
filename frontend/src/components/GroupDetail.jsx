@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Spinner, ErrorBanner, RoleBadge, ThemeToggle } from './ui.jsx';
+import ChangePasswordButton from './ChangePasswordButton.jsx';
 import ExpensesTab from './ExpensesTab.jsx';
 import BalancesTab from './BalancesTab.jsx';
 import AnalyticsTab from './AnalyticsTab.jsx';
@@ -48,6 +49,7 @@ export default function GroupDetail({ groupId }) {
         <span className="app-name">SplitMate</span>
         <span className="spacer" />
         <span className="muted user-name">{user.name}</span>
+        <ChangePasswordButton />
         <ThemeToggle />
       </header>
 

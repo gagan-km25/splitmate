@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { formatPaiseINR } from '../utils/money.js';
 import { ErrorBanner, Modal, Spinner, EmptyState, ThemeToggle, RoleBadge } from './ui.jsx';
+import ChangePasswordButton from './ChangePasswordButton.jsx';
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
@@ -34,6 +35,7 @@ export default function Dashboard() {
         <span className="app-name">SplitMate</span>
         <span className="spacer" />
         <span className="muted user-name">{user.name}</span>
+        <ChangePasswordButton />
         <ThemeToggle />
         <button type="button" className="icon-btn" onClick={logout} aria-label="Log out" title="Log out">
           <LogOut size={18} />

@@ -1,7 +1,7 @@
 # Test Plan
 
 Command: **`npm test`** (root) → `node --test test/` inside `backend/`.
-Current state: **107 checks, 9 suites, 0 failures** (node:test + supertest, Node 20+).
+Current state: **116 checks, 9 suites, 0 failures** (node:test + supertest, Node 20+).
 
 ## Strategy
 
@@ -19,9 +19,9 @@ Current state: **107 checks, 9 suites, 0 failures** (node:test + supertest, Node
 1. `test/helpers/env.js` sets `process.env.JWT_SECRET` and `process.env.DB_PATH` before `config.js` is imported; `dotenv/config` (config.js:1) never overrides pre-set variables.
 2. Even with no env at all, `config.js:17-19` falls back to a test-only secret when `NODE_ENV=test`.
 3. `audit.test.js › "suite boots on harness-injected env"` asserts `config.jwtSecret === process.env.JWT_SECRET` (the harness value) and that `config.dbPath` points into a `splitmate-test-*` temp dir — i.e. values from a `.env` file are demonstrably unused.
-4. **Command-line proof**: the suite passes when invoked from a working directory containing no `.env` at all: `node --test backend/test/` from the repo root (which only has `.env.example`) → 107/107 pass.
+4. **Command-line proof**: the suite passes when invoked from a working directory containing no `.env` at all: `node --test backend/test/` from the repo root (which only has `.env.example`) → 116/116 pass.
 
-## Coverage map (107 checks)
+## Coverage map (116 checks)
 
 ### audit.test.js — 25 checks (spec-audit scenarios)
 Worked settlement example: equal-split balances A +200/B −70/C −130 · plan is exactly 2 transfers (B→A 70, C→A 130) · exact-split 40/20 variant reproducing the assignment's −80/−120 with B→A 80, C→A 120 ·
@@ -39,8 +39,8 @@ routes: `GET /settlement` alias equals `GET /balances` body · alias 404 indisti
 ### money.test.js — 24 checks
 Rupee parsing: `"19.99"→1999`, `"1000"→100000`, `"19.5"→1950`, `"0.01"→1`, whitespace trim · rejects negatives, 3+ decimals, NaN/Infinity/non-numeric, zero & over-cap · percent bp: `"33.33"→3333`, `"100"→10000`, rejects 0/>100/3 decimals · `assertSafePaise` matrix · `formatPaiseINR` en-IN render · equal split `[334,333,333]` · remainder conservation over many amounts · exact sum enforcement · percent conservation `33.33/33.33/33.34` of 9999 · percent sum rejection · zero float math near MAX_SAFE_INTEGER · splits reject unknown types/duplicates/unknown users · greedy pairing order + settle-to-zero.
 
-### auth.test.js — 10 checks
-Register 201 + email normalization · duplicate 409 · field validation matrix · login success · generic 401 (no enumeration) · `/me` + deleted-user 401 · all malformed token shapes → identical 401 body · `password_hash` never in any response · bad JSON → 400 friendly · oversized body → 413.
+### auth.test.js — 16 checks
+Register 201 + email normalization · duplicate 409 · field validation matrix · login success · generic 401 (no enumeration) · `/me` + deleted-user 401 · all malformed token shapes → identical 401 body · `password_hash` never in any response · bad JSON → 400 friendly · oversized body → 413 · change-password: unauthenticated 401 · wrong current password 401 (old password still logs in) · new-password signup-rule matrix 400 · identical new password 400 · spoofed `user_id`/`email` ignored (only the JWT caller rotates) · happy path 200 (old login 401, new login 200).
 
 ### expenses.test.js — 13 checks
 Equal default-all-members + deterministic remainder · exact with payer override · exact mismatch rejected · percent conserved + wrong sum rejected · rollback on non-member participant · rollback on exact-sum failure · invalid rupee strings rejected pre-write · list pagination/category/date/search filters · expense isolation 404s (incl. mismatched group/expense pair) · PUT atomic replace + permission matrix · DELETE cascade + 403 · PUT non-member rollback · **PUT accepts a member added after creation; balances sum to 0**.

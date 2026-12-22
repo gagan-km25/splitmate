@@ -1,7 +1,7 @@
 # Requirements & Traceability Matrix
 
 SplitMate — expense splitting in **integer paise**, never floats.
-Every requirement below is traced to the code that implements it and the automated test(s) that verify it. Tests live in `backend/test/` (107 checks across 9 suites; run with `npm test`).
+Every requirement below is traced to the code that implements it and the automated test(s) that verify it. Tests live in `backend/test/` (116 checks across 9 suites; run with `npm test`).
 
 Conventions: **FR** = functional requirement, **SEC** = security requirement, **NFR** = non-functional requirement. "Intentional difference" marks where the implementation deliberately deviates from the original assignment wording — the deviation is documented, tested, and safe (no breaking change to the seeded local database).
 
@@ -24,6 +24,7 @@ Conventions: **FR** = functional requirement, **SEC** = security requirement, **
 | FR1-2 | Duplicate email → `409` | auth.js:26-28 + UNIQUE fallback 35-39 | auth.test.js › "duplicate email registration returns 409" |
 | FR1-3 | Bad credentials → generic `401`, identical message for unknown email vs wrong password (no enumeration) | auth.js:53-58 | auth.test.js › "login rejects wrong password generically" |
 | FR1-4 | `password_hash` never returned; stale tokens for deleted users rejected | `publicUser()` whitelist; `requireAuth` re-queries users each call (auth.js middleware 25-30) | auth.test.js › hash exposure scan, `/me` deleted-user test |
+| FR1-5 | Change password: `POST /api/auth/change-password` — JWT identity only (body `user_id`/`email` ignored), current password verified with bcrypt, signup password rule via shared `requirePassword`, new ≠ current, same bcrypt cost | `routes/auth.js` `POST /change-password` (requireAuth); `utils/validate.js` `requirePassword` used by signup + rotation; frontend `ChangePasswordButton.jsx` in both topbars | auth.test.js › 6 change-password checks (unauth 401, wrong current 401, rule 400, identical 400, spoofed ids ignored, happy path) |
 
 ## FR-2 — Groups & memberships
 
@@ -88,7 +89,7 @@ Conventions: **FR** = functional requirement, **SEC** = security requirement, **
 
 | ID | Requirement | Implementation | Tests |
 |---|---|---|---|
-| NFR-1 | Test suite ≥ 100 checks, self-contained, no `.env` | 107 checks, 9 suites, throwaway SQLite per suite in OS temp dir | `npm test`; clean-cwd run proof (see test-plan.md) |
+| NFR-1 | Test suite ≥ 100 checks, self-contained, no `.env` | 116 checks, 9 suites, throwaway SQLite per suite in OS temp dir | `npm test`; clean-cwd run proof (see test-plan.md) |
 | NFR-2 | DB pragmas: `foreign_keys=ON`, `journal_mode=WAL`, `busy_timeout=5000` | `db.js:15-17` | schema.test.js › pragma test |
 | NFR-3 | Idempotent demo seed with balance-sum self-audit | `backend/src/seed.js` (guards on existing user; asserts sum 0 per group) | seed self-audit runs on `npm run seed` |
 | NFR-4 | Production build serves SPA from `frontend/dist` via Express static + SPA fallback | `backend/src/app.js:48-54` | audit.test.js › SPA-shell test; verified by `npm start` smoke test |

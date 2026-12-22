@@ -4,7 +4,7 @@ import { db } from '../db.js';
 import { config } from '../config.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 import { badRequest, conflict, unauthorized } from '../utils/errors.js';
-import { requireBody, requireString, requireEmail } from '../utils/validate.js';
+import { requireBody, requireString, requireEmail, requirePassword } from '../utils/validate.js';
 
 const router = Router();
 
@@ -16,17 +16,12 @@ router.post('/register', (req, res) => {
   const body = requireBody(req);
   const name = requireString(body.name, 'name', { min: 1, max: 80 });
   const email = requireEmail(body.email);
-  if (typeof body.password !== 'string' || body.password.length < 8) {
-    throw badRequest('password must be at least 8 characters');
-  }
-  if (body.password.length > 200) {
-    throw badRequest('password must be at most 200 characters');
-  }
+  const password = requirePassword(body.password);
 
   if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) {
     throw conflict('Email already registered');
   }
-  const hash = bcrypt.hashSync(body.password, config.bcryptRounds);
+  const hash = bcrypt.hashSync(password, config.bcryptRounds);
   let info;
   try {
     info = db
@@ -62,6 +57,32 @@ router.post('/login', (req, res) => {
 // Verifies the token AND that the user still exists in the database.
 router.get('/me', requireAuth, (req, res) => {
   res.json({ user: req.user });
+});
+
+// Identity comes only from the JWT (req.user.id); any user_id/email in the
+// body is ignored. Stateless JWTs cannot be revoked, so existing tokens stay
+// valid until expiry — this rotates the stored hash only.
+router.post('/change-password', requireAuth, (req, res) => {
+  const body = requireBody(req);
+  const currentPassword = body.current_password;
+  if (typeof currentPassword !== 'string' || currentPassword.length === 0) {
+    throw badRequest('current_password is required');
+  }
+  const newPassword = requirePassword(body.new_password, 'new_password');
+
+  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
+  if (!row) {
+    throw unauthorized();
+  }
+  if (!bcrypt.compareSync(currentPassword, row.password_hash)) {
+    throw unauthorized('Current password is incorrect.');
+  }
+  if (newPassword === currentPassword) {
+    throw badRequest('New password must be different from your current password.');
+  }
+  const hash = bcrypt.hashSync(newPassword, config.bcryptRounds);
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, req.user.id);
+  res.json({ message: 'Password updated successfully.' });
 });
 
 export default router;
