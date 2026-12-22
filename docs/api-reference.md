@@ -60,6 +60,34 @@ Bearer token required. Body keys are snake_case like every other endpoint:
 - Errors: `400 {"error":"current_password is required"}` · `400 {"error":"new_password must be at least 8 characters"}` (or `at most 200 characters`) · `400 {"error":"New password must be different from your current password."}` · `401 {"error":"Current password is incorrect."}` · `401 {"error":"Unauthorized"}` (no/invalid token, or the account vanished mid-session).
 - **Stateless JWT note:** existing tokens are not revoked by a rotation — they remain valid until `JWT_EXPIRES_IN` expiry. Only the stored bcrypt hash changes.
 
+### POST /api/auth/forgot-password
+Unauthenticated. Body:
+```json
+{ "email": "you@example.com" }
+```
+→ `200` — **always** this exact body, whether or not the account exists (no account enumeration):
+```json
+{ "message": "If an account exists for that email, a password reset link has been sent." }
+```
+- Malformed/missing email → `400 {"error":"email must be a valid email address"}` (this is the only 400 — a well-formed email for an unknown account still returns the generic 200 and sends nothing).
+- For existing users: earlier unused reset links are invalidated, a fresh 32-byte random token is generated, and only its **SHA-256 hex hash** is stored in `password_reset_tokens` with `expires_at = now + PASSWORD_RESET_TTL_MINUTES` (default 30). The raw token travels only inside the emailed link: `{APP_URL}/reset-password?token=<raw>`.
+- Email delivery is optional: with `SMTP_HOST`+`SMTP_USER`+`SMTP_PASS` set, a plain-text + simple HTML mail goes out via nodemailer; without SMTP, development logs the link to the backend terminal, production logs a warning (never the token), and SMTP failures are logged without echoing the token — the generic 200 is unaffected.
+- A best-effort in-memory cooldown (one request per IP+email per minute, bypassed in tests) blunts repeat abuse.
+
+### POST /api/auth/reset-password
+Unauthenticated. Body:
+```json
+{ "token": "<raw token from the link>", "new_password": "NewPassword1" }
+```
+→ `200 {"message": "Password has been reset. You can now sign in."}`
+
+- `token` must be a non-empty string; `new_password` uses the shared signup rule (`requirePassword`, 8–200 chars).
+- The token is hashed with SHA-256 and claimed atomically in one transaction: a single conditional `UPDATE … WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?` must affect exactly 1 row, else the whole transaction rolls back and returns `400 {"error":"This reset link is invalid or has expired."}` — the **identical** message for unknown, malformed, expired, and already-used tokens.
+- On success: the user's `password_hash` is re-bcrypted with the signup cost factor, and any other outstanding unused links for that user are burned in the same transaction.
+- Invalid `new_password` validates **before** the claim, so a rejected attempt never consumes a token.
+- Stateless-JWT note: tokens issued before the reset remain valid until their own expiry — reset rotates the stored hash only.
+- Frontend flow: `/reset-password?token=…` (SPA fallback) collects the new password, scrubs the token from the URL via `history.replaceState` on success, and links back to sign-in.
+
 ### GET /api/auth/me
 → `200 {"user": {...}}`. Verifies the account still exists on every call; deleted users get `401`.
 Auth errors (missing header, `Token` scheme, garbage, tampered signature) are all `401 {"error":"Unauthorized"}`.

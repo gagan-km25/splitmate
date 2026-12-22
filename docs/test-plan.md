@@ -1,7 +1,7 @@
 # Test Plan
 
 Command: **`npm test`** (root) → `node --test test/` inside `backend/`.
-Current state: **116 checks, 9 suites, 0 failures** (node:test + supertest, Node 20+).
+Current state: **126 checks, 10 suites, 0 failures** (node:test + supertest, Node 20+).
 
 ## Strategy
 
@@ -19,9 +19,9 @@ Current state: **116 checks, 9 suites, 0 failures** (node:test + supertest, Node
 1. `test/helpers/env.js` sets `process.env.JWT_SECRET` and `process.env.DB_PATH` before `config.js` is imported; `dotenv/config` (config.js:1) never overrides pre-set variables.
 2. Even with no env at all, `config.js:17-19` falls back to a test-only secret when `NODE_ENV=test`.
 3. `audit.test.js › "suite boots on harness-injected env"` asserts `config.jwtSecret === process.env.JWT_SECRET` (the harness value) and that `config.dbPath` points into a `splitmate-test-*` temp dir — i.e. values from a `.env` file are demonstrably unused.
-4. **Command-line proof**: the suite passes when invoked from a working directory containing no `.env` at all: `node --test backend/test/` from the repo root (which only has `.env.example`) → 116/116 pass.
+4. **Command-line proof**: the suite passes when invoked from a working directory containing no `.env` at all: `node --test backend/test/` from the repo root (which only has `.env.example`) → 126/126 pass.
 
-## Coverage map (116 checks)
+## Coverage map (126 checks)
 
 ### audit.test.js — 25 checks (spec-audit scenarios)
 Worked settlement example: equal-split balances A +200/B −70/C −130 · plan is exactly 2 transfers (B→A 70, C→A 130) · exact-split 40/20 variant reproducing the assignment's −80/−120 with B→A 80, C→A 120 ·
@@ -32,6 +32,10 @@ dates: impossible calendar dates rejected · malformed dates rejected · future 
 identity: spoofed `user_id`/`group_id`/`created_by` ignored ·
 error formats: exact got/expected paise in exact-split message · exact percent total in percent message ·
 routes: `GET /settlement` alias equals `GET /balances` body · alias 404 indistinguishable · READ-endpoint 404 sweep (7 endpoints) · WRITE-endpoint 404 sweep (9 endpoints) · unknown API + non-GET routes → JSON `{error}` · unknown GET serves SPA shell · harness env isolation.
+
+### password-reset.test.js — 10 checks
+Forgot-password: email validation (missing/malformed 400) · identical generic 200 for known vs unknown emails (zero sends for unknown, no token in any HTTP body) · DB stores only the 64-hex SHA-256 digest (raw token absent from every column) ·
+Reset-password: missing/unknown token → generic 400 · expired token → same generic 400 · invalid `new_password` 400 leaves the token unburned and usable · happy path 200 (old login 401, new login 200) · single-use reuse → generic 400 · a newer link invalidates the earlier unused one · zero REAL/FLOAT columns in `password_reset_tokens`.
 
 ### validate.test.js — 5 checks
 `requireDate` accepts real dates incl. leap days · rejects impossible dates (Feb 30, Apr 31, non-leap Feb 29, 1900-02-29, Jun 31) · rejects malformed/non-string values · `notFuture` accepts today/yesterday, rejects tomorrow · `todayInAppTimezone` strict `YYYY-MM-DD`.

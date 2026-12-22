@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useAuth } from '../auth.jsx';
 import { ErrorBanner, ThemeToggle } from './ui.jsx';
+import { ForgotPasswordForm } from './PasswordReset.jsx';
 
 export default function Login() {
   const { login } = useAuth();
+  const [forgot, setForgot] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -25,6 +27,10 @@ export default function Login() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (forgot) {
+    return <ForgotPasswordForm onBack={() => setForgot(false)} />;
   }
 
   return (
@@ -58,6 +64,11 @@ export default function Login() {
               placeholder="••••••••"
             />
           </label>
+          <p className="muted">
+            <button type="button" className="link-btn" onClick={() => setForgot(true)}>
+              Forgot password?
+            </button>
+          </p>
           <ErrorBanner message={error} />
           <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? 'Signing in…' : 'Sign in'}

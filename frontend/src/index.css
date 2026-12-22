@@ -683,6 +683,21 @@ td .icon-btn {
   margin-top: -6px;
 }
 
+.link-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
 .segmented {
   display: flex;
   background: var(--bg);

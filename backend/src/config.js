@@ -26,6 +26,11 @@ if (!isTest && jwtSecret.length < 32) {
   throw new Error('JWT_SECRET must be at least 32 characters long.');
 }
 
+const passwordResetTtlMinutes = intEnv('PASSWORD_RESET_TTL_MINUTES', 30);
+if (passwordResetTtlMinutes <= 0) {
+  throw new Error('PASSWORD_RESET_TTL_MINUTES must be a positive integer');
+}
+
 export const config = {
   env: nodeEnv,
   isTest,
@@ -41,4 +46,18 @@ export const config = {
     .filter(Boolean),
   bcryptRounds: intEnv('BCRYPT_ROUNDS', 12),
   appTimezone: process.env.APP_TIMEZONE || 'Asia/Kolkata',
+  // Public origin the frontend is served from — reset links point here.
+  // Defaults to the Vite dev server; set it to your real domain in production.
+  appUrl: process.env.APP_URL || 'http://localhost:5173',
+  passwordResetTtlMinutes,
+  // SMTP is entirely optional: without it, dev logs reset links to the
+  // terminal, tests capture them in memory, and production warns.
+  smtp: {
+    host: process.env.SMTP_HOST || '',
+    port: intEnv('SMTP_PORT', 587),
+    secure: process.env.SMTP_SECURE === 'true',
+    user: process.env.SMTP_USER || '',
+    pass: process.env.SMTP_PASS || '',
+    from: process.env.MAIL_FROM || 'SplitMate <no-reply@splitmate.local>',
+  },
 };

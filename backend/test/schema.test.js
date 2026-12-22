@@ -9,7 +9,7 @@ after(() => {
   cleanupTestDb();
 });
 
-const USER_TABLES = ['users', 'groups', 'group_members', 'expenses', 'expense_splits', 'settlements'];
+const USER_TABLES = ['users', 'groups', 'group_members', 'expenses', 'expense_splits', 'settlements', 'password_reset_tokens'];
 
 test('all application tables exist', () => {
   const tables = db

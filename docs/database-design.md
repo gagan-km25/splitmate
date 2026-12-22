@@ -76,6 +76,18 @@ PRAGMA busy_timeout = 5000; -- db.js:17
 | created_by | INTEGER | FK → users(id) `ON DELETE RESTRICT` |
 | — | — | CHECK `from_user_id <> to_user_id` |
 
+### password_reset_tokens
+| Column | Type | Constraints |
+|---|---|---|
+| id | INTEGER | PK, AUTOINCREMENT |
+| user_id | INTEGER | FK → users(id) `ON DELETE CASCADE` |
+| token_hash | TEXT | NOT NULL, UNIQUE, CHECK `length = 64` — SHA-256 hex digest of the raw token (the raw token is never stored) |
+| expires_at | TEXT | NOT NULL (ISO, comparable against `strftime('%Y-%m-%dT%H:%M:%fZ','now')` output) |
+| used_at | TEXT | NULL = unclaimed; set when claimed |
+| created_at | TEXT | NOT NULL, ISO default |
+
+Issued by `POST /api/auth/forgot-password` (raw token only ever exists inside the emailed link), claimed atomically by `POST /api/auth/reset-password` (`used_at` set only when `used_at IS NULL AND expires_at > now`). Indexes: `idx_reset_tokens_user(user_id)`, `idx_reset_tokens_expires(expires_at)`. Additive migration: created by `CREATE TABLE IF NOT EXISTS` on boot, so the seeded `data/splitmate.db` gains the table without touching existing rows.
+
 ## Indexes
 
 ```sql
@@ -118,6 +130,16 @@ erDiagram
     EXPENSES ||--o{ EXPENSE_SPLITS : "split into"
     USERS ||--o{ SETTLEMENTS : "sends (from_user_id)"
     USERS ||--o{ SETTLEMENTS : "receives (to_user_id)"
+    USERS ||--o{ PASSWORD_RESET_TOKENS : "requests"
+
+    PASSWORD_RESET_TOKENS {
+        INTEGER id PK
+        INTEGER user_id FK "CASCADE"
+        TEXT token_hash "UNIQUE, SHA-256 hex (64)"
+        TEXT expires_at
+        TEXT used_at "NULL = unclaimed"
+        TEXT created_at
+    }
 
     USERS {
         INTEGER id PK

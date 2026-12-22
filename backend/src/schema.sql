@@ -61,6 +61,17 @@ CREATE TABLE IF NOT EXISTS settlements (
   CHECK (from_user_id <> to_user_id)
 );
 
+-- Password reset flow: only SHA-256 hex digests of raw tokens are stored.
+-- used_at IS NULL means unclaimed; a token is single-use and expires.
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT    NOT NULL UNIQUE CHECK (length(token_hash) = 64),
+  expires_at TEXT    NOT NULL,
+  used_at    TEXT,
+  created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_expenses_group_date     ON expenses(group_id, expense_date DESC);
 CREATE INDEX IF NOT EXISTS idx_expenses_group_category ON expenses(group_id, category);
 CREATE INDEX IF NOT EXISTS idx_expenses_paid_by        ON expenses(paid_by);
@@ -68,3 +79,5 @@ CREATE INDEX IF NOT EXISTS idx_splits_expense          ON expense_splits(expense
 CREATE INDEX IF NOT EXISTS idx_splits_user             ON expense_splits(user_id);
 CREATE INDEX IF NOT EXISTS idx_members_user            ON group_members(user_id);
 CREATE INDEX IF NOT EXISTS idx_settlements_group       ON settlements(group_id, settled_at DESC);
+CREATE INDEX IF NOT EXISTS idx_reset_tokens_user       ON password_reset_tokens(user_id);
+CREATE INDEX IF NOT EXISTS idx_reset_tokens_expires    ON password_reset_tokens(expires_at);
