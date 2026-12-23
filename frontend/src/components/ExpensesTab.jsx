@@ -161,7 +161,7 @@ export default function ExpensesTab({ groupId, members, myRole, me, onChanged })
                   <td><span className="chip">{e.category}</span></td>
                   <td>{e.payer_name}</td>
                   <td className="num strong">{formatPaiseINR(e.amount_paise)}</td>
-                  <td className="num muted">{formatPaiseINR(e.my_share_paise)}</td>
+                  <td className="num muted">{e.my_share_paise == null ? '—' : formatPaiseINR(e.my_share_paise)}</td>
                   <td className="nowrap">
                     {canModify(e) && (
                       <>
