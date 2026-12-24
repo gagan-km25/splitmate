@@ -118,6 +118,34 @@ Group + owner membership are created in one transaction. The creator's role is `
 Body: at least one of `{ "name", "description" }`. → `200 {"group": {...}}`.
 Role: owner/admin (`403` for plain members, `404` for non-members).
 
+### GET /api/groups/dashboard
+Bearer required. Membership-scoped summary for the caller (registered before `/:groupId`, so `dashboard` is never parsed as an id). Returns `200` with:
+```json
+{
+  "groups": [{
+    "id": 1, "name": "Goa Trip", "description": null, "created_at": "...", "my_role": "owner",
+    "member_count": 5, "my_balance_paise": 4000, "expense_count": 12, "total_spend_paise": 81676,
+    "last_activity_at": "2026-12-24T05:34:25.803Z",
+    "members_preview": [{ "id": 1, "name": "Aarav Sharma" }],
+    "open_debt_paise": 9000
+  }],
+  "totals": {
+    "owed_to_me_paise": 4000, "i_owe_paise": 0, "group_count": 1,
+    "unique_member_count": 5, "total_expense_count": 12
+  },
+  "suggested_settlements": [{
+    "group_id": 1, "group_name": "Goa Trip", "from_user_id": 2, "to_user_id": 1,
+    "from_name": "Bharat", "to_name": "Aarti", "amount_paise": 4000
+  }],
+  "recent_activity": [{
+    "type": "settlement", "id": 3, "group_id": 1, "group_name": "Goa Trip",
+    "title": "UPI transfer", "actor_name": "Bharat", "counterparty_name": "Aarti",
+    "amount_paise": 500, "date": "2026-12-24", "timestamp": "2026-12-24T05:34:25.803Z"
+  }]
+}
+```
+Every query is scoped through `group_members` for the caller — a non-member sees only their own groups, zeros, and empty lists (zero leakage). All money is integer paise. `suggested_settlements` includes only greedy transfers where the caller is payer or receiver, sorted by `amount_paise` DESC. `recent_activity` merges expenses and settlements newest-first (max 8).
+
 ### DELETE /api/groups/:groupId
 **Owner or group admin** (plain members → `403 {"error":"Only group admins or the owner can perform this action"}`; non-members/nonexistent → indistinguishable `404 {"error":"Group not found"}`). → `204`. Cascades to expenses, splits, settlements, memberships. UI: the group header shows a danger-outline “Delete group” button for owner/admin that opens a confirmation modal warning the action is permanent.
 
@@ -125,6 +153,34 @@ Role: owner/admin (`403` for plain members, `404` for non-members).
 Admin/owner. Body `{ "email": "user@t.test" }` (must be a registered user).
 → `201 {"member": {"id","name","email","role":"member"}}`.
 Errors: `404 {"error":"No registered user with that email"}`, `409 {"error":"User is already a member of this group"}`, 403 non-admin member.
+
+### GET /api/groups/dashboard
+Bearer required. Membership-scoped summary for the caller (registered before `/:groupId`, so `dashboard` is never parsed as an id). Returns `200` with:
+```json
+{
+  "groups": [{
+    "id": 1, "name": "Goa Trip", "description": null, "created_at": "...", "my_role": "owner",
+    "member_count": 5, "my_balance_paise": 4000, "expense_count": 12, "total_spend_paise": 81676,
+    "last_activity_at": "2026-12-24T05:34:25.803Z",
+    "members_preview": [{ "id": 1, "name": "Aarav Sharma" }],
+    "open_debt_paise": 9000
+  }],
+  "totals": {
+    "owed_to_me_paise": 4000, "i_owe_paise": 0, "group_count": 1,
+    "unique_member_count": 5, "total_expense_count": 12
+  },
+  "suggested_settlements": [{
+    "group_id": 1, "group_name": "Goa Trip", "from_user_id": 2, "to_user_id": 1,
+    "from_name": "Bharat", "to_name": "Aarti", "amount_paise": 4000
+  }],
+  "recent_activity": [{
+    "type": "settlement", "id": 3, "group_id": 1, "group_name": "Goa Trip",
+    "title": "UPI transfer", "actor_name": "Bharat", "counterparty_name": "Aarti",
+    "amount_paise": 500, "date": "2026-12-24", "timestamp": "2026-12-24T05:34:25.803Z"
+  }]
+}
+```
+Every query is scoped through `group_members` for the caller — a non-member sees only their own groups, zeros, and empty lists (zero leakage). All money is integer paise. `suggested_settlements` includes only greedy transfers where the caller is payer or receiver, sorted by `amount_paise` DESC. `recent_activity` merges expenses and settlements newest-first (max 8).
 
 ### DELETE /api/groups/:groupId/members/:userId
 Removes another member (admin rules) or self-leave. **Balance guard runs first: any removal/leave at a non-zero balance → `409`**, e.g.
@@ -163,6 +219,34 @@ Body:
 → `201 {"settlement": {...}}`. Validated: distinct (`400`), both are **current** members (`400 {"error":"Both users must be members of this group"}`), `amount_paise` positive safe integer paise (`400`), and **`note` is required** — a string of 1–200 characters after trimming; missing, `null`, non-string, `""`, whitespace-only, and >200-char values all return `400 {"error":"note must be ..."}`. The UI labels this field **“Description”**; the `settlements.note` *column* stays nullable so legacy pre-change rows may display “—” in the ledger. Balances reflect the transfer immediately (they derive from this ledger).
 
 **Dates everywhere are `YYYY-MM-DD`** — request/response bodies, filters, and table cells — and the frontend date inputs are literal `YYYY-MM-DD` text fields with an attached calendar picker, capped at today in `APP_TIMEZONE` via `max`.
+
+### GET /api/groups/dashboard
+Bearer required. Membership-scoped summary for the caller (registered before `/:groupId`, so `dashboard` is never parsed as an id). Returns `200` with:
+```json
+{
+  "groups": [{
+    "id": 1, "name": "Goa Trip", "description": null, "created_at": "...", "my_role": "owner",
+    "member_count": 5, "my_balance_paise": 4000, "expense_count": 12, "total_spend_paise": 81676,
+    "last_activity_at": "2026-12-24T05:34:25.803Z",
+    "members_preview": [{ "id": 1, "name": "Aarav Sharma" }],
+    "open_debt_paise": 9000
+  }],
+  "totals": {
+    "owed_to_me_paise": 4000, "i_owe_paise": 0, "group_count": 1,
+    "unique_member_count": 5, "total_expense_count": 12
+  },
+  "suggested_settlements": [{
+    "group_id": 1, "group_name": "Goa Trip", "from_user_id": 2, "to_user_id": 1,
+    "from_name": "Bharat", "to_name": "Aarti", "amount_paise": 4000
+  }],
+  "recent_activity": [{
+    "type": "settlement", "id": 3, "group_id": 1, "group_name": "Goa Trip",
+    "title": "UPI transfer", "actor_name": "Bharat", "counterparty_name": "Aarti",
+    "amount_paise": 500, "date": "2026-12-24", "timestamp": "2026-12-24T05:34:25.803Z"
+  }]
+}
+```
+Every query is scoped through `group_members` for the caller — a non-member sees only their own groups, zeros, and empty lists (zero leakage). All money is integer paise. `suggested_settlements` includes only greedy transfers where the caller is payer or receiver, sorted by `amount_paise` DESC. `recent_activity` merges expenses and settlements newest-first (max 8).
 
 ### DELETE /api/groups/:groupId/settlements/:settlementId
 Creator or owner/admin → `204`; other members `403`; everything invisible → `404 {"error":"Settlement not found"}`. Balances revert instantly.

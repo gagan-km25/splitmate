@@ -172,3 +172,100 @@ test('plain members appear in balances but only admins manage the group', async 
   assert.equal(balances.body.balances.length, 2);
   assert.equal(balances.body.balances.reduce((s, b) => s + b.balance_paise, 0), 0);
 });
+
+// --- GET /api/groups/dashboard ----------------------------------------------
+
+const dashOwner = await registerUser(api, 'Dash Owner', 'dash-a@t.test');
+const dashMate = await registerUser(api, 'Dash Mate', 'dash-b@t.test');
+const dashOther = await registerUser(api, 'Dash Other', 'dash-c@t.test');
+const DG = (await createGroup(api, dashOwner, 'Dash Trip')).id;
+await addMember(api, dashOwner, DG, 'dash-b@t.test');
+await createExpense(api, dashOwner, DG, {
+  description: 'Dash cab',
+  amount: '90.00',
+  expense_date: '2026-12-20',
+  split_type: 'equal',
+});
+await api.post(`/api/groups/${DG}/settlements`).set('Authorization', `Bearer ${dashOwner.token}`).send({
+  from_user_id: dashMate.id, to_user_id: dashOwner.id, amount_paise: 500, note: 'Dashboard settlement',
+});
+
+test('dashboard requires authentication', async () => {
+  const r = await api.get('/api/groups/dashboard');
+  assert.equal(r.status, 401);
+  assert.deepEqual(r.body, { error: 'Unauthorized' });
+});
+
+test('owner dashboard totals, group summary, and suggested settlements are exact', async () => {
+  const r = await api.get('/api/groups/dashboard').set('Authorization', `Bearer ${dashOwner.token}`);
+  assert.equal(r.status, 200);
+  // 90.00 equal 2 ways (4500/4500) paid by owner, then mate pays owner 500:
+  // owner net = 9000 - 4500 - 500 = +4000, mate = -4000.
+  assert.deepEqual(r.body.totals, {
+    owed_to_me_paise: 4000,
+    i_owe_paise: 0,
+    group_count: 1,
+    unique_member_count: 2,
+    total_expense_count: 1,
+  });
+  const g = r.body.groups.find((x) => x.id === DG);
+  assert.equal(g.my_role, 'owner');
+  assert.equal(g.member_count, 2);
+  assert.equal(g.expense_count, 1);
+  assert.equal(g.total_spend_paise, 9000);
+  assert.equal(g.my_balance_paise, 4000);
+  assert.equal(g.open_debt_paise, 4000);
+  assert.ok(g.last_activity_at);
+  assert.deepEqual(g.members_preview.map((m) => m.name), ['Dash Owner', 'Dash Mate']);
+  assert.deepEqual(r.body.suggested_settlements, [
+    {
+      group_id: DG,
+      group_name: 'Dash Trip',
+      from_user_id: dashMate.id,
+      to_user_id: dashOwner.id,
+      from_name: 'Dash Mate',
+      to_name: 'Dash Owner',
+      amount_paise: 4000,
+    },
+  ]);
+});
+
+test('recent_activity is newest-first and includes both expenses and settlements', async () => {
+  const r = await api.get('/api/groups/dashboard').set('Authorization', `Bearer ${dashOwner.token}`);
+  const items = r.body.recent_activity;
+  assert.equal(items.length, 2);
+  assert.equal(items[0].type, 'settlement');
+  assert.equal(items[0].title, 'Dashboard settlement');
+  assert.equal(items[0].actor_name, 'Dash Mate');
+  assert.equal(items[0].counterparty_name, 'Dash Owner');
+  assert.equal(items[0].amount_paise, 500);
+  assert.ok(items[0].timestamp >= items[1].timestamp);
+  assert.equal(items[1].type, 'expense');
+  assert.equal(items[1].title, 'Dash cab');
+  assert.equal(items[1].actor_name, 'Dash Owner');
+  assert.equal(items[1].amount_paise, 9000);
+});
+
+test('dashboard is strictly membership-scoped; members see exactly their shared data', async () => {
+  const out = await api.get('/api/groups/dashboard').set('Authorization', `Bearer ${dashOther.token}`);
+  assert.equal(out.status, 200);
+  assert.deepEqual(out.body.totals, {
+    owed_to_me_paise: 0,
+    i_owe_paise: 0,
+    group_count: 0,
+    unique_member_count: 0,
+    total_expense_count: 0,
+  });
+  assert.deepEqual(out.body.groups, []);
+  assert.deepEqual(out.body.suggested_settlements, []);
+  assert.deepEqual(out.body.recent_activity, []);
+  assert.ok(!JSON.stringify(out.body).includes('Dash Trip'), 'no leakage of other groups');
+
+  const mate = await api.get('/api/groups/dashboard').set('Authorization', `Bearer ${dashMate.token}`);
+  assert.equal(mate.status, 200);
+  assert.equal(mate.body.totals.owed_to_me_paise, 0);
+  assert.equal(mate.body.totals.i_owe_paise, 4000);
+  assert.equal(mate.body.suggested_settlements.length, 1);
+  assert.equal(mate.body.suggested_settlements[0].from_user_id, dashMate.id);
+  assert.equal(mate.body.groups.length, 1);
+});

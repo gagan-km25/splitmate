@@ -188,7 +188,7 @@ export default function BalancesTab({ groupId, members, me, isAdmin, onChanged }
   );
 }
 
-function SettleModal({ groupId, members, prefill, onClose, onSaved }) {
+export function SettleModal({ groupId, members, prefill, onClose, onSaved }) {
   const [fromUserId, setFromUserId] = useState(prefill.from_user_id);
   const [toUserId, setToUserId] = useState(prefill.to_user_id);
   const [amountStr, setAmountStr] = useState(prefill.amount_str);

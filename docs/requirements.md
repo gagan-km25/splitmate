@@ -1,7 +1,7 @@
 # Requirements & Traceability Matrix
 
 SplitMate — expense splitting in **integer paise**, never floats.
-Every requirement below is traced to the code that implements it and the automated test(s) that verify it. Tests live in `backend/test/` (128 checks across 10 suites; run with `npm test`).
+Every requirement below is traced to the code that implements it and the automated test(s) that verify it. Tests live in `backend/test/` (132 checks across 10 suites; run with `npm test`).
 
 Conventions: **FR** = functional requirement, **SEC** = security requirement, **NFR** = non-functional requirement. "Intentional difference" marks where the implementation deliberately deviates from the original assignment wording — the deviation is documented, tested, and safe (no breaking change to the seeded local database).
 
@@ -68,6 +68,7 @@ Conventions: **FR** = functional requirement, **SEC** = security requirement, **
 | FR5-2 | Group detail: expenses newest-first, balances panel, settlement plan, add/edit expense form with live exact-paise preview | `ExpensesTab.jsx` (live split preview shows `₹X (N paise)` per person before submit), `BalancesTab.jsx` (bars + suggested transfers + ledger), server `ORDER BY e.expense_date DESC, e.id DESC` | manual UI checklist; money.test.js for the preview math |
 | FR5-3 | Monthly per-group spending chart | `routes/settlements.js` analytics (`substr(expense_date,1,7)` month buckets in APP_TIMEZONE); `AnalyticsTab.jsx` Recharts LineChart | analytics.test.js; manual UI checklist |
 | FR5-4 | All money via `Intl.NumberFormat('en-IN')` from integer paise | `frontend/src/utils/money.js:54-59` (`formatPaiseINR`), used by every component | manual UI checklist |
+| FR5-5 | Redesigned dashboard backed by `GET /api/groups/dashboard` (membership-scoped; integer-paise `totals`, per-group summaries with `open_debt_paise`/`members_preview`/`last_activity_at`, caller-filtered `suggested_settlements`, newest-first `recent_activity`) with real notification-bell badge, filter tabs, and settle flow reusing the shared `SettleModal` | `routes/groups.js` `GET /dashboard` (above `/:groupId`); `Dashboard.jsx`; exported `SettleModal` from `BalancesTab.jsx` | groups.test.js › 4 dashboard checks (401, exact totals, newest-first activity incl. both types, strict outsider isolation) |
 
 ## FR-6 — Validation & errors
 
@@ -91,7 +92,7 @@ Conventions: **FR** = functional requirement, **SEC** = security requirement, **
 
 | ID | Requirement | Implementation | Tests |
 |---|---|---|---|
-| NFR-1 | Test suite ≥ 100 checks, self-contained, no `.env` | 128 checks, 10 suites, throwaway SQLite per suite in OS temp dir | `npm test`; clean-cwd run proof (see test-plan.md) |
+| NFR-1 | Test suite ≥ 100 checks, self-contained, no `.env` | 132 checks, 10 suites, throwaway SQLite per suite in OS temp dir | `npm test`; clean-cwd run proof (see test-plan.md) |
 | NFR-2 | DB pragmas: `foreign_keys=ON`, `journal_mode=WAL`, `busy_timeout=5000` | `db.js:15-17` | schema.test.js › pragma test |
 | NFR-3 | Idempotent demo seed with balance-sum self-audit | `backend/src/seed.js` (guards on existing user; asserts sum 0 per group) | seed self-audit runs on `npm run seed` |
 | NFR-4 | Production build serves SPA from `frontend/dist` via Express static + SPA fallback | `backend/src/app.js:48-54` | audit.test.js › SPA-shell test; verified by `npm start` smoke test |

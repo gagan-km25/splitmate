@@ -10,7 +10,7 @@ import {
 } from '../middleware/groups.js';
 import { ApiError, badRequest, conflict, forbidden, memberNotFound } from '../utils/errors.js';
 import { requireBody, requireString, optionalString, requireEmail } from '../utils/validate.js';
-import { computeGroupBalances } from '../services/settlement.js';
+import { computeGroupBalances, suggestTransfers, getUserMap } from '../services/settlement.js';
 import expensesRouter from './expenses.js';
 import settlementsRouter from './settlements.js';
 
@@ -63,6 +63,122 @@ router.get('/', requireAuth, (req, res) => {
     )
     .all(req.user.id, req.user.id, req.user.id, req.user.id, req.user.id);
   res.json({ groups: rows });
+});
+
+// Membership-scoped dashboard summary for the signed-in caller. Registered
+// above /:groupId so "dashboard" is never mistaken for an id. Everything is
+// integer paise and every query is scoped through group_members.
+router.get('/dashboard', requireAuth, (req, res) => {
+  const uid = req.user.id;
+
+  const groups = db
+    .prepare(
+      `SELECT g.id, g.name, g.description, g.created_at, gm.role AS my_role,
+        (SELECT COUNT(*) FROM group_members m2 WHERE m2.group_id = g.id) AS member_count,
+        (SELECT COUNT(*) FROM expenses e WHERE e.group_id = g.id) AS expense_count,
+        (SELECT COALESCE(SUM(e.amount_paise), 0) FROM expenses e WHERE e.group_id = g.id) AS total_spend_paise,
+        (SELECT COALESCE(MAX(ts), g.created_at) FROM (
+           SELECT MAX(e2.updated_at) AS ts FROM expenses e2 WHERE e2.group_id = g.id
+           UNION ALL
+           SELECT MAX(e3.created_at) FROM expenses e3 WHERE e3.group_id = g.id
+           UNION ALL
+           SELECT MAX(st.settled_at) FROM settlements st WHERE st.group_id = g.id
+         )) AS last_activity_at,
+        ${MY_BALANCE_SQL}
+       FROM groups g JOIN group_members gm ON gm.group_id = g.id AND gm.user_id = ?
+       ORDER BY g.created_at DESC, g.id DESC`
+    )
+    .all(uid, uid, uid, uid, uid);
+
+  const memberRows = db
+    .prepare(
+      `SELECT gm.group_id, u.id, u.name
+       FROM group_members gm JOIN users u ON u.id = gm.user_id
+       WHERE gm.group_id IN (SELECT group_id FROM group_members WHERE user_id = ?)
+       ORDER BY gm.group_id, gm.joined_at, u.id`
+    )
+    .all(uid);
+  const previewMap = new Map();
+  for (const row of memberRows) {
+    if (!previewMap.has(row.group_id)) previewMap.set(row.group_id, []);
+    const list = previewMap.get(row.group_id);
+    if (list.length < 4) list.push({ id: row.id, name: row.name });
+  }
+
+  let owed_to_me_paise = 0;
+  let i_owe_paise = 0;
+  const suggested_settlements = [];
+  for (const g of groups) {
+    const balances = computeGroupBalances(g.id);
+    const mine = balances.find((b) => b.user_id === uid)?.balance_paise ?? 0;
+    if (mine > 0) owed_to_me_paise += mine;
+    if (mine < 0) i_owe_paise += -mine;
+    g.open_debt_paise = balances.reduce((s, b) => s + (b.balance_paise > 0 ? b.balance_paise : 0), 0);
+    g.members_preview = previewMap.get(g.id) ?? [];
+
+    const users = getUserMap(balances.map((b) => b.user_id));
+    for (const t of suggestTransfers(balances)) {
+      if (t.from_user_id === uid || t.to_user_id === uid) {
+        suggested_settlements.push({
+          group_id: g.id,
+          group_name: g.name,
+          from_user_id: t.from_user_id,
+          to_user_id: t.to_user_id,
+          from_name: users.get(t.from_user_id)?.name ?? 'Former member',
+          to_name: users.get(t.to_user_id)?.name ?? 'Former member',
+          amount_paise: t.amount_paise,
+        });
+      }
+    }
+  }
+  suggested_settlements.sort((a, b) => b.amount_paise - a.amount_paise);
+
+  const unique_member_count = db
+    .prepare(
+      'SELECT COUNT(DISTINCT user_id) AS c FROM group_members WHERE group_id IN (SELECT group_id FROM group_members WHERE user_id = ?)'
+    )
+    .get(uid).c;
+  const total_expense_count = db
+    .prepare('SELECT COUNT(*) AS c FROM expenses WHERE group_id IN (SELECT group_id FROM group_members WHERE user_id = ?)')
+    .get(uid).c;
+
+  // Compound SELECT orders by output ordinals (10 = timestamp, 2 = id): named
+  // refs do not resolve inside a UNION.
+  const recent_activity = db
+    .prepare(
+      `SELECT 'expense' AS type, e.id, e.group_id, g.name AS group_name,
+              e.description AS title, u.name AS actor_name, NULL AS counterparty_name,
+              e.amount_paise, e.expense_date AS date, e.created_at AS timestamp
+       FROM expenses e
+       JOIN users u ON u.id = e.paid_by
+       JOIN groups g ON g.id = e.group_id
+       WHERE e.group_id IN (SELECT group_id FROM group_members WHERE user_id = ?)
+       UNION ALL
+       SELECT 'settlement' AS type, st.id, st.group_id, g.name AS group_name,
+              COALESCE(st.note, 'Settlement') AS title, uf.name AS actor_name, ut.name AS counterparty_name,
+              st.amount_paise, substr(st.settled_at, 1, 10) AS date, st.settled_at AS timestamp
+       FROM settlements st
+       JOIN users uf ON uf.id = st.from_user_id
+       JOIN users ut ON ut.id = st.to_user_id
+       JOIN groups g ON g.id = st.group_id
+       WHERE st.group_id IN (SELECT group_id FROM group_members WHERE user_id = ?)
+       ORDER BY 10 DESC, 2 DESC
+       LIMIT 8`
+    )
+    .all(uid, uid);
+
+  res.json({
+    groups,
+    totals: {
+      owed_to_me_paise,
+      i_owe_paise,
+      group_count: groups.length,
+      unique_member_count,
+      total_expense_count,
+    },
+    suggested_settlements,
+    recent_activity,
+  });
 });
 
 router.get('/:groupId', requireAuth, requireGroupMember, (req, res) => {
