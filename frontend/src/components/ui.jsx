@@ -1,6 +1,10 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Calendar, X } from 'lucide-react';
 
+// Portal to document.body: ancestors with backdrop-filter/transform/filter
+// (e.g. the frosted .topbar) become containing blocks for position: fixed,
+// which would clip the overlay to their box instead of covering the viewport.
 export function Modal({ title, onClose, children, wide = false }) {
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -8,7 +12,7 @@ export function Modal({ title, onClose, children, wide = false }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  return (
+  return createPortal(
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
@@ -19,7 +23,8 @@ export function Modal({ title, onClose, children, wide = false }) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
