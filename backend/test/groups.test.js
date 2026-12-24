@@ -88,9 +88,10 @@ test('DELETE group: member 403, non-member 404, owner 204 then gone', async () =
   assert.equal(gone.status, 404);
 });
 
-test('group admin can delete a group; cascade removes expenses, splits, settlements, members', async () => {
+test('group admin can delete a fully settled group; cascade removes everything; pending blocks first', async () => {
   const group = await createGroup(api, bob, 'Admin Doomed');
   await addMember(api, bob, group.id, 'carol@t.test');
+  await addMember(api, bob, group.id, 'alice@t.test');
   db.prepare("UPDATE group_members SET role = 'admin' WHERE group_id = ? AND user_id = ?").run(group.id, carol.id);
   const role = db
     .prepare('SELECT role FROM group_members WHERE group_id = ? AND user_id = ?')
@@ -107,14 +108,112 @@ test('group admin can delete a group; cascade removes expenses, splits, settleme
     from_user_id: carol.id, to_user_id: bob.id, amount_paise: 500, note: 'Partial before deletion',
   });
 
-  const adminDel = await api.delete(`/api/groups/${group.id}`).set('Authorization', `Bearer ${carol.token}`);
-  assert.equal(adminDel.status, 204, 'admin may delete the group');
+  // bob +3500, carol -1500, alice -2000 (payer owes their share too) →
+  // deletion blocked for BOTH owner and admin
+  const ownerBlocked = await api.delete(`/api/groups/${group.id}`).set('Authorization', `Bearer ${bob.token}`);
+  assert.equal(ownerBlocked.status, 409);
+  assert.match(ownerBlocked.body.error, /settlements are pending/i);
+  assert.match(ownerBlocked.body.error, /3500 paise unsettled across 2 transfers/);
 
+  const adminBlocked = await api.delete(`/api/groups/${group.id}`).set('Authorization', `Bearer ${carol.token}`);
+  assert.equal(adminBlocked.status, 409);
+  assert.match(adminBlocked.body.error, /settlements are pending/i);
+
+  // plain member 403 and non-member 404 even while settlements are pending
+  const memberDel = await api.delete(`/api/groups/${group.id}`).set('Authorization', `Bearer ${alice.token}`);
+  assert.equal(memberDel.status, 403);
+  assert.equal(memberDel.body.error, 'Only group admins or the owner can perform this action');
+  const outDel = await api.delete(`/api/groups/${group.id}`).set('Authorization', `Bearer ${mallory.token}`);
+  assert.equal(outDel.status, 404);
+  assert.deepEqual(outDel.body, { error: 'Group not found' });
+
+  // nothing was deleted
   const gid = group.id;
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM expenses WHERE group_id = ?').get(gid).c, 1);
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM expense_splits WHERE expense_id = ?').get(e.id).c, 3, 'equal split defaults to all three members');
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM settlements WHERE group_id = ?').get(gid).c, 1);
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM group_members WHERE group_id = ?').get(gid).c, 3);
+
+  const detail = await api.get(`/api/groups/${gid}`).set('Authorization', `Bearer ${bob.token}`);
+  assert.equal(detail.body.group.has_pending_settlements, true);
+  assert.equal(detail.body.group.open_debt_paise, 3500);
+  assert.equal(detail.body.group.pending_transfer_count, 2, 'two debtors settle up to bob');
+
+  // full settlement zeroes every balance (carol -1500, alice -2000 → both pay bob)
+  await api.post(`/api/groups/${gid}/settlements`).set('Authorization', `Bearer ${carol.token}`).send({
+    from_user_id: carol.id, to_user_id: bob.id, amount_paise: 1500, note: 'Settle part 1',
+  });
+  await api.post(`/api/groups/${gid}/settlements`).set('Authorization', `Bearer ${alice.token}`).send({
+    from_user_id: alice.id, to_user_id: bob.id, amount_paise: 2000, note: 'Settle part 2',
+  });
+  const after = await api.get(`/api/groups/${gid}`).set('Authorization', `Bearer ${bob.token}`);
+  assert.equal(after.body.group.has_pending_settlements, false);
+  assert.equal(after.body.group.open_debt_paise, 0);
+  assert.equal(after.body.group.pending_transfer_count, 0);
+
+  const adminDel = await api.delete(`/api/groups/${gid}`).set('Authorization', `Bearer ${carol.token}`);
+  assert.equal(adminDel.status, 204, 'admin may delete once fully settled');
   assert.equal(db.prepare('SELECT COUNT(*) c FROM expenses WHERE group_id = ?').get(gid).c, 0);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM expense_splits WHERE expense_id = ?').get(e.id).c, 0);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM settlements WHERE group_id = ?').get(gid).c, 0);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM group_members WHERE group_id = ?').get(gid).c, 0);
+});
+
+test('group detail exposes the pending settlement summary across the settle lifecycle', async () => {
+  const group = await createGroup(api, alice, 'Pending Lifecycle');
+  await addMember(api, alice, group.id, 'bob@t.test');
+  const gid = group.id;
+  const get = async () => {
+    const r = await api.get(`/api/groups/${gid}`).set('Authorization', `Bearer ${alice.token}`);
+    assert.equal(r.status, 200);
+    return r.body.group;
+  };
+
+  let g = await get();
+  assert.equal(g.has_pending_settlements, false);
+  assert.equal(g.open_debt_paise, 0);
+  assert.equal(g.pending_transfer_count, 0);
+
+  await createExpense(api, alice, gid, {
+    description: 'Lifecycle lunch',
+    amount: '30.00',
+    expense_date: '2026-12-20',
+    split_type: 'equal',
+  });
+  g = await get();
+  // alice paid 3000 and also owes 1500 of it → +1500; bob -1500
+  assert.equal(g.has_pending_settlements, true);
+  assert.equal(g.open_debt_paise, 1500);
+  assert.equal(g.pending_transfer_count, 1);
+
+  await api.post(`/api/groups/${gid}/settlements`).set('Authorization', `Bearer ${bob.token}`).send({
+    from_user_id: bob.id, to_user_id: alice.id, amount_paise: 1500, note: 'Full settle',
+  });
+  g = await get();
+  assert.equal(g.has_pending_settlements, false);
+  assert.equal(g.open_debt_paise, 0);
+  assert.equal(g.pending_transfer_count, 0);
+});
+
+test('owner can delete a group once every balance is settled to zero', async () => {
+  const group = await createGroup(api, alice, 'Owner Settles');
+  await addMember(api, alice, group.id, 'bob@t.test');
+  await createExpense(api, alice, group.id, {
+    description: 'Owner cab',
+    amount: '20.00',
+    expense_date: '2026-12-20',
+    split_type: 'equal',
+  });
+
+  const blocked = await api.delete(`/api/groups/${group.id}`).set('Authorization', `Bearer ${alice.token}`);
+  assert.equal(blocked.status, 409);
+  assert.match(blocked.body.error, /settlements are pending/i);
+
+  await api.post(`/api/groups/${group.id}/settlements`).set('Authorization', `Bearer ${bob.token}`).send({
+    from_user_id: bob.id, to_user_id: alice.id, amount_paise: 1000, note: 'Full settle',
+  });
+  const ok = await api.delete(`/api/groups/${group.id}`).set('Authorization', `Bearer ${alice.token}`);
+  assert.equal(ok.status, 204);
 });
 
 test('adding members requires admin, existing registration, and no duplication', async () => {

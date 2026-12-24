@@ -389,6 +389,42 @@ code {
   transform: translateY(-1px);
 }
 
+.btn-danger-outline:disabled,
+.btn-danger-outline[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+.btn-danger-outline:disabled:hover {
+  border-color: var(--danger);
+}
+
+.pending-settlement-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: var(--warn-soft);
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 0.88rem;
+  color: var(--warn);
+  margin-bottom: 16px;
+}
+
+.pending-settlement-note svg {
+  flex-shrink: 0;
+}
+
+.pending-settlement-note .link-btn {
+  color: var(--warn);
+  text-decoration: underline;
+}
+
 .page-head-actions {
   display: flex;
   align-items: center;

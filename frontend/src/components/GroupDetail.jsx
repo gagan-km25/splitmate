@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Trash2, Receipt, Scale, BarChart3, Users } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Trash2, Receipt, Scale, BarChart3, Users } from 'lucide-react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { formatPaiseINR } from '../utils/money.js';
 import { Spinner, ErrorBanner, Modal, RoleBadge, ThemeToggle } from './ui.jsx';
 import ChangePasswordButton from './ChangePasswordButton.jsx';
 import ExpensesTab from './ExpensesTab.jsx';
@@ -55,6 +56,8 @@ export default function GroupDetail({ groupId }) {
 
   const members = detail?.members ?? [];
   const isAdmin = detail?.group.my_role === 'owner' || detail?.group.my_role === 'admin';
+  const hasPendingSettlements = Boolean(detail?.group.has_pending_settlements);
+  const openDebtPaise = detail?.group.open_debt_paise ?? 0;
 
   return (
     <div className="page">
@@ -85,17 +88,38 @@ export default function GroupDetail({ groupId }) {
                   <button
                     type="button"
                     className="btn btn-danger-outline"
+                    disabled={hasPendingSettlements}
+                    aria-disabled={hasPendingSettlements}
+                    title={
+                      hasPendingSettlements
+                        ? 'Settlements are pending — settle all balances to zero before deleting this group'
+                        : 'Delete group'
+                    }
+                    aria-label="Delete group"
                     onClick={() => {
+                      if (hasPendingSettlements) return;
                       setDeleteError('');
                       setDeleting(true);
                     }}
-                    aria-label="Delete group"
                   >
                     <Trash2 size={15} /> Delete group
                   </button>
                 )}
               </div>
             </div>
+
+            {isAdmin && hasPendingSettlements && (
+              <div className="pending-settlement-note" role="status">
+                <AlertCircle size={15} />
+                <span>
+                  <strong>Settlements are pending.</strong> Settle all balances (
+                  {formatPaiseINR(openDebtPaise)} unsettled) before deleting this group.
+                </span>
+                <button type="button" className="link-btn" onClick={() => setTab('balances')}>
+                  Go to Balances &amp; Settle Up
+                </button>
+              </div>
+            )}
 
             <div className="tabs" role="tablist">
               {TABS.map((t) => (

@@ -1,7 +1,7 @@
 # Requirements & Traceability Matrix
 
 SplitMate — expense splitting in **integer paise**, never floats.
-Every requirement below is traced to the code that implements it and the automated test(s) that verify it. Tests live in `backend/test/` (132 checks across 10 suites; run with `npm test`).
+Every requirement below is traced to the code that implements it and the automated test(s) that verify it. Tests live in `backend/test/` (134 checks across 10 suites; run with `npm test`).
 
 Conventions: **FR** = functional requirement, **SEC** = security requirement, **NFR** = non-functional requirement. "Intentional difference" marks where the implementation deliberately deviates from the original assignment wording — the deviation is documented, tested, and safe (no breaking change to the seeded local database).
 
@@ -36,7 +36,7 @@ Conventions: **FR** = functional requirement, **SEC** = security requirement, **
 | FR2-3 | Admin-only remove member; **`409` if the member has a non-zero balance** | groups.js (DELETE `/:groupId/members/:userId`) — `computeGroupBalances` guard before role logic: removal with non-zero balance → `conflict(...)` 409 | audit.test.js › "admin cannot remove a member whose balance is non-zero (409)"; groups.test.js › role matrix |
 | FR2-4 | Voluntary leave; **`409` if caller has a non-zero balance** | same guard with the self-branch message. There is **no path** to leave/remove at a non-zero balance any more — former members can only exist in old data and appear in balances as "Former member" with their historical rows. | audit.test.js › "voluntary leave with a non-zero balance is rejected (409)"; "after settling to zero the member can leave (204)" |
 | FR2-5 | Sole owner cannot leave/be removed (group keeps an owner) | groups.js sole-owner checks → 409 | groups.test.js › "member removal rules…" |
-| FR2-7 | Group deletion: owner **or** group admin (`DELETE /:groupId` → 204 + full cascade); plain member 403, non-member identical 404; UI confirm modal for owner/admin | `routes/groups.js` (`requireGroupAdmin` on DELETE, `middleware/groups.js` `requireGroupAdmin`); `GroupDetail.jsx` delete modal | groups.test.js › "DELETE group: member 403, non-member 404, owner 204 then gone"; › "group admin can delete a group; cascade removes…" |
+| FR2-7 | Group deletion: owner **or** group admin (`DELETE /:groupId` → 204 + full cascade) **but blocked with 409 until every balance is 0 paise** (transactional pending-settlement guard after auth/role gates; plain member 403 and non-member identical 404 even while pending); UI: disabled button + “Settlements are pending” warn callout with a jump to Balances | `routes/groups.js` (`getPendingSettlementSummary` reusing `computeGroupBalances`/`suggestTransfers`); `GroupDetail.jsx` guarded button + callout | groups.test.js › "DELETE group: member 403, non-member 404, owner 204 then gone"; › "group admin can delete a fully settled group…pending blocks first"; › "group detail exposes the pending settlement summary…"; › "owner can delete a group once every balance is settled to zero" |
 | FR2-6 | Membership gate first on every `/api/groups/:id/*` route; non-members get 404s identical to nonexistent groups; `403` only for verified non-admin members | `middleware/groups.js` `groupMemberGuard` (single JOIN-scoped query); per-scope 404 factories (Group/Expense/Member/Settlement not found) | audit.test.js › READ + WRITE 404-indistinguishability sweeps (every group-scoped endpoint); groups.test.js; expenses.test.js; settlements.test.js isolation tests |
 
 ## FR-3 — Shared expenses, flexible splits
@@ -92,7 +92,7 @@ Conventions: **FR** = functional requirement, **SEC** = security requirement, **
 
 | ID | Requirement | Implementation | Tests |
 |---|---|---|---|
-| NFR-1 | Test suite ≥ 100 checks, self-contained, no `.env` | 132 checks, 10 suites, throwaway SQLite per suite in OS temp dir | `npm test`; clean-cwd run proof (see test-plan.md) |
+| NFR-1 | Test suite ≥ 100 checks, self-contained, no `.env` | 134 checks, 10 suites, throwaway SQLite per suite in OS temp dir | `npm test`; clean-cwd run proof (see test-plan.md) |
 | NFR-2 | DB pragmas: `foreign_keys=ON`, `journal_mode=WAL`, `busy_timeout=5000` | `db.js:15-17` | schema.test.js › pragma test |
 | NFR-3 | Idempotent demo seed with balance-sum self-audit | `backend/src/seed.js` (guards on existing user; asserts sum 0 per group) | seed self-audit runs on `npm run seed` |
 | NFR-4 | Production build serves SPA from `frontend/dist` via Express static + SPA fallback | `backend/src/app.js:48-54` | audit.test.js › SPA-shell test; verified by `npm start` smoke test |

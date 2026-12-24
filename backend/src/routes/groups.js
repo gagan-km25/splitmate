@@ -31,6 +31,16 @@ const MY_BALANCE_SQL = `
                 WHERE st2.group_id = g.id AND st2.from_user_id = ?), 0)
   ) AS my_balance_paise`;
 
+// Pending-settlement summary used by GET /:groupId and the DELETE guard.
+// Integer paise throughout; a group is deletable only when every balance is 0.
+function getPendingSettlementSummary(groupId) {
+  const balances = computeGroupBalances(groupId);
+  const open_debt_paise = balances.reduce((s, b) => s + (b.balance_paise > 0 ? b.balance_paise : 0), 0);
+  const pending_transfer_count = suggestTransfers(balances).length;
+  const has_pending_settlements = balances.some((b) => b.balance_paise !== 0);
+  return { has_pending_settlements, open_debt_paise, pending_transfer_count };
+}
+
 router.post('/', requireAuth, (req, res) => {
   const body = requireBody(req);
   const name = requireString(body.name, 'name', { min: 1, max: 80 });
@@ -190,7 +200,10 @@ router.get('/:groupId', requireAuth, requireGroupMember, (req, res) => {
     role: m.role,
     joined_at: m.joined_at,
   }));
-  res.json({ group: { id, name, description, created_by, created_at, my_role }, members });
+  res.json({
+    group: { id, name, description, created_by, created_at, my_role, ...getPendingSettlementSummary(id) },
+    members,
+  });
 });
 
 router.patch('/:groupId', requireAuth, requireGroupMember, requireGroupAdmin, (req, res) => {
@@ -210,7 +223,18 @@ router.patch('/:groupId', requireAuth, requireGroupMember, requireGroupAdmin, (r
 });
 
 router.delete('/:groupId', requireAuth, requireGroupMember, requireGroupAdmin, (req, res) => {
-  db.prepare('DELETE FROM groups WHERE id = ?').run(req.group.id);
+  // Atomic check-and-delete. Auth/role gates run first, so non-members get the
+  // usual indistinguishable 404 and plain members a bare 403 — only verified
+  // admins/owners ever learn whether settlements are pending.
+  db.transaction(() => {
+    const summary = getPendingSettlementSummary(req.group.id);
+    if (summary.has_pending_settlements) {
+      throw conflict(
+        `Cannot delete group: settlements are pending (${summary.open_debt_paise} paise unsettled across ${summary.pending_transfer_count} transfer${summary.pending_transfer_count === 1 ? '' : 's'}). Settle all balances to zero first.`
+      );
+    }
+    db.prepare('DELETE FROM groups WHERE id = ?').run(req.group.id);
+  })();
   res.status(204).end();
 });
 

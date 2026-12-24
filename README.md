@@ -27,7 +27,7 @@ Node.js + Express 5 + SQLite (better-sqlite3) on the backend, React 19 + Vite 8 
 | `docs/api-reference.md` | Every endpoint: auth/role rules, JSON examples, status codes, exact error formats |
 | `docs/database-design.md` | Schema specs, constraints/indexes, integer-paise rationale, Mermaid ER diagram |
 | `docs/settlement-algorithm.md` | Net-balance formula, greedy walkthrough, worked example, complexity, NP-hard limitation |
-| `docs/test-plan.md` | Test strategy, no-`.env` harness proof, coverage map of all 132 checks, manual UI checklist, security matrix |
+| `docs/test-plan.md` | Test strategy, no-`.env` harness proof, coverage map of all 134 checks, manual UI checklist, security matrix |
 
 ## Security guarantees
 
@@ -145,7 +145,7 @@ Password for every account: **`Demo@1234!`**
 | `npm run build:frontend` | production build into `frontend/dist` |
 | `npm start` | API + static client on `PORT` |
 | `npm run seed` | idempotent demo data |
-| `npm test` | backend test suite (132 checks) |
+| `npm test` | backend test suite (134 checks) |
 
 ## API summary
 
@@ -163,9 +163,9 @@ All routes are JSON, authenticated via `Authorization: Bearer <jwt>`.
 - `GET /dashboard` — membership-scoped summary: `groups` (role, member_count, expense_count, total_spend_paise, my_balance_paise, open_debt_paise, members_preview, last_activity_at), integer-paise `totals`, caller-relevant `suggested_settlements`, and the latest 8 `recent_activity` items (expenses + settlements)
 - `POST /` `{name, description?}` — atomic group + owner membership
 - `GET /` — caller's groups with `member_count` and `my_balance_paise`
-- `GET /:groupId` — group + members (404 for nonexistent *and* non-member)
+- `GET /:groupId` — group + members + pending-settlement summary (`has_pending_settlements`, `open_debt_paise`, `pending_transfer_count`); 404 for nonexistent *and* non-member
 - `PATCH /:groupId` — owner/admin
-- `DELETE /:groupId` — owner/admin (UI: danger-outline “Delete group” button in the group header opens a confirm modal; cascade removes expenses, splits, settlements, members)
+- `DELETE /:groupId` — owner/admin, **blocked with `409` until every balance is settled to 0 paise** (transactional guard, exact pending totals in the error; UI: disabled button + “Settlements are pending” callout; cascade removes expenses, splits, settlements, members)
 - `POST /:groupId/members` `{email}` — owner/admin, registered users only (`404` unknown email, `409` already a member)
 - `DELETE /:groupId/members/:userId` — role-aware; sole owner cannot be removed; **`409` while the target's balance is non-zero** (settle to zero first, works for self-leave too)
 
@@ -189,7 +189,7 @@ All routes are JSON, authenticated via `Authorization: Bearer <jwt>`.
 
 ## Tests
 
-`npm test` runs 132 checks across 10 suites (`node:test` + `supertest`):
+`npm test` runs 134 checks across 10 suites (`node:test` + `supertest`):
 
 - schema audit (zero REAL/FLOAT/NUMERIC columns, pragmas, CHECKs, cascade, FK enforcement)
 - money parser & split-math conservation (equal/exact/percent remainders, BigInt-safe percent math)

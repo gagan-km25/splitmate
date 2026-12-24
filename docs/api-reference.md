@@ -111,8 +111,8 @@ Group + owner membership are created in one transaction. The creator's role is `
 → `200 {"groups": [ ...each with member_count, my_role, my_balance_paise ]}` — only the caller's groups, newest first.
 
 ### GET /api/groups/:groupId
-→ `200 {"group": {...,"my_role"}, "members": [{"id","name","email","role","joined_at"}]}`.
-404 (identical) if the group doesn't exist or the caller isn't a member.
+→ `200 {"group": {...,"my_role","has_pending_settlements","open_debt_paise","pending_transfer_count"}, "members": [{"id","name","email","role","joined_at"}]}`.
+404 (identical) if the group doesn't exist or the caller isn't a member. Pending-settlement summary (integer paise): `has_pending_settlements` is true while any member balance is non-zero, `open_debt_paise` sums positive balances, `pending_transfer_count` is the greedy plan size.
 
 ### PATCH /api/groups/:groupId
 Body: at least one of `{ "name", "description" }`. → `200 {"group": {...}}`.
@@ -147,7 +147,7 @@ Bearer required. Membership-scoped summary for the caller (registered before `/:
 Every query is scoped through `group_members` for the caller — a non-member sees only their own groups, zeros, and empty lists (zero leakage). All money is integer paise. `suggested_settlements` includes only greedy transfers where the caller is payer or receiver, sorted by `amount_paise` DESC. `recent_activity` merges expenses and settlements newest-first (max 8).
 
 ### DELETE /api/groups/:groupId
-**Owner or group admin** (plain members → `403 {"error":"Only group admins or the owner can perform this action"}`; non-members/nonexistent → indistinguishable `404 {"error":"Group not found"}`). → `204`. Cascades to expenses, splits, settlements, memberships. UI: the group header shows a danger-outline “Delete group” button for owner/admin that opens a confirmation modal warning the action is permanent.
+**Owner or group admin** (plain members → `403 {"error":"Only group admins or the owner can perform this action"}`; non-members/nonexistent → indistinguishable `404 {"error":"Group not found"}`). **Pending-settlement guard: if any member balance is non-zero, a transactional check-and-delete returns `409 {"error":"Cannot delete group: settlements are pending (<open_debt_paise> paise unsettled across <N> transfers). Settle all balances to zero first."}`** — the group, expenses, splits, and settlements stay fully intact. The guard runs after the auth/role gates, so only verified admins/owners ever learn settlement state. Once every balance is exactly 0, deletion returns `204` and cascades to expenses, splits, settlements, memberships. UI: the header button is disabled with the title “Settlements are pending — settle all balances to zero before deleting this group” and a warn callout (“Settlements are pending.” + unsettled total + a “Go to Balances & Settle Up” shortcut); the confirm modal still surfaces a `409` if balances change mid-confirm.
 
 ### POST /api/groups/:groupId/members
 Admin/owner. Body `{ "email": "user@t.test" }` (must be a registered user).
