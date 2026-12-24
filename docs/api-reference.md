@@ -119,7 +119,7 @@ Body: at least one of `{ "name", "description" }`. → `200 {"group": {...}}`.
 Role: owner/admin (`403` for plain members, `404` for non-members).
 
 ### DELETE /api/groups/:groupId
-Owner-only. → `204`. Cascades to expenses, splits, settlements, memberships.
+**Owner or group admin** (plain members → `403 {"error":"Only group admins or the owner can perform this action"}`; non-members/nonexistent → indistinguishable `404 {"error":"Group not found"}`). → `204`. Cascades to expenses, splits, settlements, memberships. UI: the group header shows a danger-outline “Delete group” button for owner/admin that opens a confirmation modal warning the action is permanent.
 
 ### POST /api/groups/:groupId/members
 Admin/owner. Body `{ "email": "user@t.test" }` (must be a registered user).

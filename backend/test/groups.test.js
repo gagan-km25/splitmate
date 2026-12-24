@@ -1,8 +1,8 @@
 import './helpers/env.js';
 import { test, after } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { makeApi, registerUser, createGroup, addMember } from './helpers/client.js';
-import { closeDb } from '../src/db.js';
+import { makeApi, registerUser, createGroup, addMember, createExpense } from './helpers/client.js';
+import { db, closeDb } from '../src/db.js';
 import { cleanupTestDb } from './helpers/env.js';
 
 const api = makeApi();
@@ -70,19 +70,51 @@ test('PATCH requires admin role inside the group (403), invisible groups 404', a
   assert.equal(emptyPatch.status, 400);
 });
 
-test('DELETE group is owner-only; members and non-members cannot', async () => {
+test('DELETE group: member 403, non-member 404, owner 204 then gone', async () => {
   const group = await createGroup(api, bob, 'Doomed');
   addMember(api, bob, group.id, 'carol@t.test');
 
   const memberDel = await api.delete(`/api/groups/${group.id}`).set('Authorization', `Bearer ${carol.token}`);
   assert.equal(memberDel.status, 403);
+  assert.equal(memberDel.body.error, 'Only group admins or the owner can perform this action');
+
   const outDel = await api.delete(`/api/groups/${group.id}`).set('Authorization', `Bearer ${mallory.token}`);
   assert.equal(outDel.status, 404);
+  assert.deepEqual(outDel.body, { error: 'Group not found' });
 
   const ownerDel = await api.delete(`/api/groups/${group.id}`).set('Authorization', `Bearer ${bob.token}`);
   assert.equal(ownerDel.status, 204);
   const gone = await api.get(`/api/groups/${group.id}`).set('Authorization', `Bearer ${bob.token}`);
   assert.equal(gone.status, 404);
+});
+
+test('group admin can delete a group; cascade removes expenses, splits, settlements, members', async () => {
+  const group = await createGroup(api, bob, 'Admin Doomed');
+  await addMember(api, bob, group.id, 'carol@t.test');
+  db.prepare("UPDATE group_members SET role = 'admin' WHERE group_id = ? AND user_id = ?").run(group.id, carol.id);
+  const role = db
+    .prepare('SELECT role FROM group_members WHERE group_id = ? AND user_id = ?')
+    .get(group.id, carol.id);
+  assert.equal(role.role, 'admin', 'carol promoted to admin');
+
+  const e = await createExpense(api, bob, group.id, {
+    description: 'Cascade dinner',
+    amount: '60.00',
+    expense_date: '2026-12-20',
+    split_type: 'equal',
+  });
+  await api.post(`/api/groups/${group.id}/settlements`).set('Authorization', `Bearer ${bob.token}`).send({
+    from_user_id: carol.id, to_user_id: bob.id, amount_paise: 500, note: 'Partial before deletion',
+  });
+
+  const adminDel = await api.delete(`/api/groups/${group.id}`).set('Authorization', `Bearer ${carol.token}`);
+  assert.equal(adminDel.status, 204, 'admin may delete the group');
+
+  const gid = group.id;
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM expenses WHERE group_id = ?').get(gid).c, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM expense_splits WHERE expense_id = ?').get(e.id).c, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM settlements WHERE group_id = ?').get(gid).c, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM group_members WHERE group_id = ?').get(gid).c, 0);
 });
 
 test('adding members requires admin, existing registration, and no duplication', async () => {

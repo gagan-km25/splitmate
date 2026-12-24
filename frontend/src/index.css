@@ -378,6 +378,24 @@ code {
   color: #fff;
 }
 
+.btn-danger-outline {
+  background: transparent;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+.btn-danger-outline:hover:not(:disabled) {
+  background: var(--danger-soft);
+  transform: translateY(-1px);
+}
+
+.page-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
 .btn-sm {
   padding: 5px 10px;
   font-size: 0.85rem;

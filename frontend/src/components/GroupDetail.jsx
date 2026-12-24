@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Receipt, Scale, BarChart3, Users } from 'lucide-react';
+import { ArrowLeft, Trash2, Receipt, Scale, BarChart3, Users } from 'lucide-react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { Spinner, ErrorBanner, RoleBadge, ThemeToggle } from './ui.jsx';
+import { Spinner, ErrorBanner, Modal, RoleBadge, ThemeToggle } from './ui.jsx';
 import ChangePasswordButton from './ChangePasswordButton.jsx';
 import ExpensesTab from './ExpensesTab.jsx';
 import BalancesTab from './BalancesTab.jsx';
@@ -21,6 +21,9 @@ export default function GroupDetail({ groupId }) {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('expenses');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -31,6 +34,19 @@ export default function GroupDetail({ groupId }) {
       setError(err.message);
     }
   }, [groupId]);
+
+  async function confirmDeleteGroup() {
+    setDeleteBusy(true);
+    setDeleteError('');
+    try {
+      await api(`/groups/${groupId}`, { method: 'DELETE' });
+      setDeleting(false);
+      window.location.hash = '#/dashboard';
+    } catch (err) {
+      setDeleteError(err.message);
+      setDeleteBusy(false);
+    }
+  }
 
   useEffect(() => {
     setDetail(null);
@@ -63,7 +79,22 @@ export default function GroupDetail({ groupId }) {
                 <h1>{detail.group.name}</h1>
                 {detail.group.description && <p className="muted">{detail.group.description}</p>}
               </div>
-              <RoleBadge role={detail.group.my_role} />
+              <div className="page-head-actions">
+                <RoleBadge role={detail.group.my_role} />
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className="btn btn-danger-outline"
+                    onClick={() => {
+                      setDeleteError('');
+                      setDeleting(true);
+                    }}
+                    aria-label="Delete group"
+                  >
+                    <Trash2 size={15} /> Delete group
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="tabs" role="tablist">
@@ -92,6 +123,24 @@ export default function GroupDetail({ groupId }) {
               <MembersTab groupId={groupId} members={members} me={user} myRole={detail.group.my_role} onChanged={load} />
             )}
           </>
+        )}
+
+        {deleting && detail && (
+          <Modal title="Delete group?" onClose={() => setDeleting(false)}>
+            <p>
+              Deleting <strong>{detail.group.name}</strong> permanently removes all of its expenses, splits,
+              settlements, and member records. This cannot be undone.
+            </p>
+            {deleteError && <ErrorBanner message={deleteError} />}
+            <div className="modal-actions">
+              <button type="button" className="btn" onClick={() => setDeleting(false)} disabled={deleteBusy}>
+                Cancel
+              </button>
+              <button type="button" className="btn btn-danger" onClick={confirmDeleteGroup} disabled={deleteBusy}>
+                {deleteBusy ? 'Deleting…' : 'Delete group'}
+              </button>
+            </div>
+          </Modal>
         )}
       </main>
     </div>

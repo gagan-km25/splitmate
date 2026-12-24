@@ -5,7 +5,6 @@ import {
   requireGroupMember,
   groupMemberGuard,
   requireGroupAdmin,
-  requireGroupOwner,
   getGroupMemberIds,
   getGroupMemberMap,
 } from '../middleware/groups.js';
@@ -94,7 +93,7 @@ router.patch('/:groupId', requireAuth, requireGroupMember, requireGroupAdmin, (r
   res.json({ group: { ...g, my_role: req.group.my_role } });
 });
 
-router.delete('/:groupId', requireAuth, requireGroupMember, requireGroupOwner, (req, res) => {
+router.delete('/:groupId', requireAuth, requireGroupMember, requireGroupAdmin, (req, res) => {
   db.prepare('DELETE FROM groups WHERE id = ?').run(req.group.id);
   res.status(204).end();
 });
