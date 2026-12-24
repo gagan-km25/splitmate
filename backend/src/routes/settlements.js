@@ -8,7 +8,7 @@ import {
   badRequest,
   forbidden,
 } from '../utils/errors.js';
-import { requireBody, requireInt, optionalString } from '../utils/validate.js';
+import { requireBody, requireInt, requireString } from '../utils/validate.js';
 import { assertSafePaise } from '../utils/money.js';
 import { computeGroupBalances, suggestTransfers, getUserMap } from '../services/settlement.js';
 
@@ -145,12 +145,12 @@ router.post('/:groupId/settlements', memberAsGroup, (req, res) => {
     throw badRequest('from_user_id and to_user_id must be different');
   }
   const amountPaise = assertSafePaise(body.amount_paise, 'amount_paise', { allowZero: false });
-  const note = optionalString(body.note, 'note', { max: 200 });
 
   const memberIds = new Set(getGroupMemberIds(req.group.id));
   if (!memberIds.has(fromUserId) || !memberIds.has(toUserId)) {
     throw badRequest('Both users must be members of this group');
   }
+  const note = requireString(body.note, 'note', { min: 1, max: 200 });
 
   const names = getUserMap([fromUserId, toUserId]);
   const info = db

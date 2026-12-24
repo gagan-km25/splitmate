@@ -484,7 +484,7 @@ const iExpense = await createExpense(api, io, I, {
 const iSettlement = await api
   .post(`/api/groups/${I}/settlements`)
   .set('Authorization', `Bearer ${io.token}`)
-  .send({ from_user_id: im.id, to_user_id: io.id, amount_paise: 100 });
+  .send({ from_user_id: im.id, to_user_id: io.id, amount_paise: 100, note: 'Isolation sweep opener' });
 assert.equal(iSettlement.status, 201);
 
 test('non-member vs nonexistent group: identical 404 on every READ endpoint', async () => {
@@ -524,7 +524,7 @@ test('non-member vs nonexistent group: identical 404 on every WRITE endpoint', a
     ['delete', `/api/groups/999999/expenses/${iExpense.id}|/api/groups/${I}/expenses/${iExpense.id}`, undefined],
     ['post', `/api/groups/999999/members|/api/groups/${I}/members`, { email: ox.email }],
     ['delete', `/api/groups/999999/members/${im.id}|/api/groups/${I}/members/${im.id}`, undefined],
-    ['post', `/api/groups/999999/settlements|/api/groups/${I}/settlements`, { from_user_id: io.id, to_user_id: im.id, amount_paise: 100 }],
+    ['post', `/api/groups/999999/settlements|/api/groups/${I}/settlements`, { from_user_id: io.id, to_user_id: im.id, amount_paise: 100, note: 'Sweep' }],
     ['delete', `/api/groups/999999/settlements/${iSettlement.body.settlement.id}|/api/groups/${I}/settlements/${iSettlement.body.settlement.id}`, undefined],
     ['patch', `/api/groups/999999|/api/groups/${I}`, { name: 'Renamed' }],
     ['delete', `/api/groups/999999|/api/groups/${I}`, undefined],

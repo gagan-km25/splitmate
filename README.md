@@ -14,7 +14,7 @@ Node.js + Express 5 + SQLite (better-sqlite3) on the backend, React 19 + Vite 8 
   - Editing can include members who joined after the expense; splits are replaced atomically.
 - **Balances & settlement engine** — net positions (paid − owed − received + sent, always summing to 0) and a greedy min-cash-flow plan (largest debtor ↔ largest creditor, tie-break by `user_id`; ≤ n−1 transfers; the true minimum-transfer problem is NP-hard — see `docs/settlement-algorithm.md` for the counterexample). Plan is served at both `GET /:id/balances` and `GET /:id/settlement`, plus a ledger of recorded settlements.
 - **Analytics** — total spend, category breakdown, monthly trend (in `APP_TIMEZONE`), and paid-vs-share per member, charted with Recharts.
-- **UI** — live split preview shows exact integer paise alongside ₹ before submitting; every balance and amount renders via `Intl.NumberFormat('en-IN')`.
+- **UI** — live split preview shows exact integer paise alongside ₹ before submitting; every balance and amount renders via `Intl.NumberFormat('en-IN')`. Date fields are literal `YYYY-MM-DD` text inputs with an attached calendar button, capped at today in `APP_TIMEZONE`, and tables display the same `YYYY-MM-DD` values the API stores.
 - **Demo seed** — a Goa trip, flat 42's rent and bills, and an office lunch club with realistic ₹ amounts.
 - **Forgot / reset password** — email-based reset links (optional SMTP; without it, dev prints the link to the terminal), single-use SHA-256-hashed tokens, generic responses that never reveal whether an account exists.
 
@@ -26,7 +26,7 @@ Node.js + Express 5 + SQLite (better-sqlite3) on the backend, React 19 + Vite 8 
 | `docs/api-reference.md` | Every endpoint: auth/role rules, JSON examples, status codes, exact error formats |
 | `docs/database-design.md` | Schema specs, constraints/indexes, integer-paise rationale, Mermaid ER diagram |
 | `docs/settlement-algorithm.md` | Net-balance formula, greedy walkthrough, worked example, complexity, NP-hard limitation |
-| `docs/test-plan.md` | Test strategy, no-`.env` harness proof, coverage map of all 126 checks, manual UI checklist, security matrix |
+| `docs/test-plan.md` | Test strategy, no-`.env` harness proof, coverage map of all 127 checks, manual UI checklist, security matrix |
 
 ## Security guarantees
 
@@ -144,7 +144,7 @@ Password for every account: **`Demo@1234!`**
 | `npm run build:frontend` | production build into `frontend/dist` |
 | `npm start` | API + static client on `PORT` |
 | `npm run seed` | idempotent demo data |
-| `npm test` | backend test suite (126 checks) |
+| `npm test` | backend test suite (127 checks) |
 
 ## API summary
 
@@ -178,7 +178,7 @@ All routes are JSON, authenticated via `Authorization: Bearer <jwt>`.
 ### Balances, settlements, analytics (`/api/groups/:groupId/...`)
 - `GET /balances` — per-member net balances (sum asserted 0) + greedy suggested transfers
 - `GET /settlement` — singular alias returning the identical plan body
-- `POST /settlements` `{from_user_id, to_user_id, amount_paise, note?}` — distinct members, positive paise
+- `POST /settlements` `{from_user_id, to_user_id, amount_paise, note}` — distinct members, positive paise, and a required `note` (trimmed, 1–200 chars; labeled “Description” in the UI; legacy pre-change rows may display “—”)
 - `GET /settlements`, `DELETE /settlements/:settlementId` — creator or group admin
 - `GET /analytics` — total spend, category breakdown, monthly trend, paid-vs-share
 
@@ -187,7 +187,7 @@ All routes are JSON, authenticated via `Authorization: Bearer <jwt>`.
 
 ## Tests
 
-`npm test` runs 126 checks across 10 suites (`node:test` + `supertest`):
+`npm test` runs 127 checks across 10 suites (`node:test` + `supertest`):
 
 - schema audit (zero REAL/FLOAT/NUMERIC columns, pragmas, CHECKs, cascade, FK enforcement)
 - money parser & split-math conservation (equal/exact/percent remainders, BigInt-safe percent math)

@@ -10,7 +10,7 @@ import {
   splitPercentPaise,
   MoneyError,
 } from '../utils/money.js';
-import { Modal, Spinner, EmptyState, ErrorBanner, todayLocal } from './ui.jsx';
+import { Modal, Spinner, EmptyState, ErrorBanner, DateInput, todayLocal } from './ui.jsx';
 
 export const CATEGORIES = [
   'Food',
@@ -26,6 +26,19 @@ export const CATEGORIES = [
   'Celebration',
   'Other',
 ];
+
+// Client-side twin of backend requireDate + notFuture: strict YYYY-MM-DD
+// grammar, real-calendar UTC round-trip, and a today (APP_TIMEZONE) cap.
+function validateExpenseDate(v) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return 'Date must be in YYYY-MM-DD format.';
+  const [y, m, d] = v.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
+    return 'Date must be a real calendar date.';
+  }
+  if (v > todayLocal()) return 'Date must not be in the future.';
+  return '';
+}
 
 export default function ExpensesTab({ groupId, members, myRole, me, onChanged }) {
   const [expenses, setExpenses] = useState(null);
@@ -120,8 +133,8 @@ export default function ExpensesTab({ groupId, members, myRole, me, onChanged })
             <option key={c} value={c}>{c}</option>
           ))}
         </select>
-        <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} aria-label="From date" title="From date" />
-        <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} aria-label="To date" title="To date" />
+        <DateInput value={from} onChange={(v) => { setFrom(v); setPage(1); }} max={todayLocal()} ariaLabel="From date" title="From date" />
+        <DateInput value={to} onChange={(v) => { setTo(v); setPage(1); }} max={todayLocal()} ariaLabel="To date" title="To date" />
         {hasFilters && (
           <button type="button" className="btn" onClick={clearFilters} title="Reset all filters">
             Clear
@@ -259,6 +272,8 @@ function ExpenseModal({ groupId, members, me, expense, onClose, onSaved }) {
   });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [amountTouched, setAmountTouched] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
   const selected = members.filter((m) => selectedIds.has(m.id));
 
@@ -271,6 +286,9 @@ function ExpenseModal({ groupId, members, me, expense, onClose, onSaved }) {
   } catch (err) {
     amountError = amountStr ? err.message : 'Enter an amount.';
   }
+  // A pristine empty form must not scream red before the user does anything.
+  const showAmountError = amountStr !== '' || amountTouched || submitted;
+  const dateError = validateExpenseDate(dateStr);
 
   let shares = null; // Map<user_id, share_paise>
   let splitError = '';
@@ -309,7 +327,7 @@ function ExpenseModal({ groupId, members, me, expense, onClose, onSaved }) {
     splitError = 'Select at least one participant.';
   }
 
-  const valid = amountPaise != null && !amountError && !splitError && shares != null && description.trim().length > 0;
+  const valid = amountPaise != null && !amountError && !dateError && !splitError && shares != null && description.trim().length > 0;
 
   function toggleMember(id) {
     setSelectedIds((prev) => {
@@ -323,6 +341,8 @@ function ExpenseModal({ groupId, members, me, expense, onClose, onSaved }) {
   async function submit(e) {
     e.preventDefault();
     setError('');
+    setSubmitted(true);
+    setAmountTouched(true);
     if (!valid) return;
     const payload = {
       description: description.trim(),
@@ -365,7 +385,11 @@ function ExpenseModal({ groupId, members, me, expense, onClose, onSaved }) {
             Amount (₹)
             <input
               value={amountStr}
-              onChange={(e) => setAmountStr(e.target.value)}
+              onChange={(e) => {
+                setAmountStr(e.target.value);
+                setAmountTouched(true);
+              }}
+              onBlur={() => setAmountTouched(true)}
               placeholder="19.99"
               inputMode="decimal"
             />
@@ -380,7 +404,7 @@ function ExpenseModal({ groupId, members, me, expense, onClose, onSaved }) {
           </label>
           <label>
             Date
-            <input type="date" value={dateStr} onChange={(e) => setDateStr(e.target.value)} />
+            <DateInput value={dateStr} onChange={(v) => setDateStr(v)} max={todayLocal()} ariaLabel="Expense date" />
           </label>
           <label>
             Paid by
@@ -438,7 +462,8 @@ function ExpenseModal({ groupId, members, me, expense, onClose, onSaved }) {
           ))}
         </div>
 
-        {amountError && <ErrorBanner message={amountError} />}
+        {showAmountError && amountError && <ErrorBanner message={amountError} />}
+        {dateError && <ErrorBanner message={dateError} />}
         {splitError && <ErrorBanner message={splitError} />}
         {amountPaise != null && !splitError && shares && (
           <p className="muted">

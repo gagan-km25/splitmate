@@ -713,6 +713,69 @@ td .icon-btn {
   text-decoration: underline;
 }
 
+/* Literal YYYY-MM-DD date input with an attached calendar button. */
+.date-input-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  width: 172px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+}
+
+.date-input-wrap:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+  border-color: var(--primary);
+}
+
+.date-input-wrap > input[type='text'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  border: none;
+  background: transparent;
+  border-radius: 9px 0 0 9px;
+  padding-right: 6px;
+}
+
+.date-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  flex: 0 0 30px;
+  border: none;
+  border-left: 1px solid var(--border);
+  background: var(--hover);
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 0 8px 8px 0;
+  transition: color 0.12s ease;
+}
+
+.date-picker-btn:hover {
+  color: var(--primary);
+}
+
+/* The native picker host: rendered (so showPicker() works) but invisible and
+   click-transparent — the visible text field stays the source of truth. */
+.date-input-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+  border: none;
+  padding: 0;
+}
+
+.modal .date-input-wrap {
+  width: 100%;
+}
+
 .segmented {
   display: flex;
   background: var(--bg);

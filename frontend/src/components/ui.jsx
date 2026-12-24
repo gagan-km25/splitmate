@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { Calendar, X } from 'lucide-react';
 
 export function Modal({ title, onClose, children, wide = false }) {
   useEffect(() => {
@@ -85,7 +85,71 @@ function MoonGlyph() {
   );
 }
 
+// "Today" in the backend's default APP_TIMEZONE (Asia/Kolkata), so the UI's
+// date caps and defaults match server-side validation exactly.
 export function todayLocal() {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Literal YYYY-MM-DD text input with an attached calendar button: avoids the
+// browser's locale dd-mm-yyyy mask while keeping a native picker one click
+// away. `value`/`onChange` are plain strings (possibly partial while typing).
+export function DateInput({ value, onChange, max, ariaLabel, title, placeholder = 'YYYY-MM-DD' }) {
+  const pickerRef = useRef(null);
+  const isIsoDate = ISO_DATE_RE.test(value);
+
+  function openPicker() {
+    const el = pickerRef.current;
+    if (!el) return;
+    if (typeof el.showPicker === 'function') {
+      el.showPicker();
+    } else {
+      el.focus();
+      el.click();
+    }
+  }
+
+  return (
+    <div className="date-input-wrap">
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        maxLength={10}
+        inputMode="numeric"
+        aria-label={ariaLabel}
+        title={title}
+      />
+      <button
+        type="button"
+        className="date-picker-btn"
+        onClick={openPicker}
+        aria-label={ariaLabel ? `Open calendar — ${ariaLabel}` : 'Open calendar'}
+        title="Open calendar"
+        tabIndex={-1}
+      >
+        <Calendar size={14} />
+      </button>
+      <input
+        ref={pickerRef}
+        type="date"
+        className="date-input-native"
+        tabIndex={-1}
+        aria-hidden="true"
+        value={isIsoDate ? value : ''}
+        max={max}
+        onChange={(e) => {
+          if (e.target.value) onChange(e.target.value);
+        }}
+      />
+    </div>
+  );
 }

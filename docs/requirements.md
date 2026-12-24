@@ -1,7 +1,7 @@
 # Requirements & Traceability Matrix
 
 SplitMate — expense splitting in **integer paise**, never floats.
-Every requirement below is traced to the code that implements it and the automated test(s) that verify it. Tests live in `backend/test/` (126 checks across 10 suites; run with `npm test`).
+Every requirement below is traced to the code that implements it and the automated test(s) that verify it. Tests live in `backend/test/` (127 checks across 10 suites; run with `npm test`).
 
 Conventions: **FR** = functional requirement, **SEC** = security requirement, **NFR** = non-functional requirement. "Intentional difference" marks where the implementation deliberately deviates from the original assignment wording — the deviation is documented, tested, and safe (no breaking change to the seeded local database).
 
@@ -57,7 +57,7 @@ Conventions: **FR** = functional requirement, **SEC** = security requirement, **
 | FR4-2 | Settlement plan endpoint returning minimum-style `payer → receiver → amount` | `GET /:groupId/balances` **and** `GET /:groupId/settlement` (singular alias added in this audit; both return the identical greedy plan) | audit.test.js › alias body-equality + isolation tests |
 | FR4-3 | Documented algorithm: greedy largest-debtor↔largest-creditor, tie-break `user_id`; NP-hard limitation documented | `services/settlement.js:64-94`; algorithm + limitation + counterexample in `docs/settlement-algorithm.md` | settlements.test.js › greedy transfer tests; audit.test.js › 2-transfer worked example |
 | FR4-4 | Worked example test: A paid 300 (A/B/C), B paid 60 (B/C) → 2 transfers, not 3. Equal-split reading gives A +200, B −70, C −130 → B→A 70, C→A 130; the assignment's printed −80/−120 corresponds to an exact 40/20 split of B's 60 and is asserted too | audit.test.js › three worked-example tests | audit.test.js |
-| FR4-5 | `POST /:groupId/settlements` records the transfer and updates balances immediately | settlements.js:129-160 INSERT (balances derive from the ledger on read); validated distinct current members | settlements.test.js › "recording a settlement updates balances accurately"; audit.test.js › debtor zeroed immediately |
+| FR4-5 | `POST /:groupId/settlements` records the transfer and updates balances immediately; `note` (description) is required — trimmed, 1–200 chars — while the column stays nullable so legacy rows display “—” | settlements.js:140-173 (membership checks first, then `requireString(body.note, {min:1, max:200})`); UI `SettleModal` requires it before submit | settlements.test.js › "settlement description (note) is required and trimmed"; settlements.test.js › "recording a settlement updates balances accurately"; audit.test.js › debtor zeroed immediately |
 
 ## FR-5 — Views & UX
 
@@ -90,7 +90,7 @@ Conventions: **FR** = functional requirement, **SEC** = security requirement, **
 
 | ID | Requirement | Implementation | Tests |
 |---|---|---|---|
-| NFR-1 | Test suite ≥ 100 checks, self-contained, no `.env` | 126 checks, 10 suites, throwaway SQLite per suite in OS temp dir | `npm test`; clean-cwd run proof (see test-plan.md) |
+| NFR-1 | Test suite ≥ 100 checks, self-contained, no `.env` | 127 checks, 10 suites, throwaway SQLite per suite in OS temp dir | `npm test`; clean-cwd run proof (see test-plan.md) |
 | NFR-2 | DB pragmas: `foreign_keys=ON`, `journal_mode=WAL`, `busy_timeout=5000` | `db.js:15-17` | schema.test.js › pragma test |
 | NFR-3 | Idempotent demo seed with balance-sum self-audit | `backend/src/seed.js` (guards on existing user; asserts sum 0 per group) | seed self-audit runs on `npm run seed` |
 | NFR-4 | Production build serves SPA from `frontend/dist` via Express static + SPA fallback | `backend/src/app.js:48-54` | audit.test.js › SPA-shell test; verified by `npm start` smoke test |

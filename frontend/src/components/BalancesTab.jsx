@@ -100,7 +100,7 @@ export default function BalancesTab({ groupId, members, me, isAdmin, onChanged }
                     <th>From</th>
                     <th>To</th>
                     <th className="num">Amount</th>
-                    <th>Note</th>
+                    <th>Description</th>
                     <th />
                   </tr>
                 </thead>
@@ -180,6 +180,8 @@ function SettleModal({ groupId, members, prefill, onClose, onSaved }) {
   const [toUserId, setToUserId] = useState(prefill.to_user_id);
   const [amountStr, setAmountStr] = useState(prefill.amount_str);
   const [note, setNote] = useState('');
+  const [noteTouched, setNoteTouched] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -193,16 +195,20 @@ function SettleModal({ groupId, members, prefill, onClose, onSaved }) {
   if (fromUserId === toUserId) {
     amountError = 'Payer and receiver must be different people.';
   }
+  const noteError = note.trim() ? '' : 'Description is required.';
+  const showNoteError = noteTouched || submitted;
 
   async function submit(e) {
     e.preventDefault();
-    if (amountPaise == null || amountError) return;
+    setSubmitted(true);
+    setNoteTouched(true);
+    if (amountPaise == null || amountError || noteError) return;
     setBusy(true);
     setError('');
     try {
       await api(`/groups/${groupId}/settlements`, {
         method: 'POST',
-        body: { from_user_id: fromUserId, to_user_id: toUserId, amount_paise: amountPaise, note: note.trim() || undefined },
+        body: { from_user_id: fromUserId, to_user_id: toUserId, amount_paise: amountPaise, note: note.trim() },
       });
       onSaved();
     } catch (err) {
@@ -235,9 +241,20 @@ function SettleModal({ groupId, members, prefill, onClose, onSaved }) {
           <input value={amountStr} onChange={(e) => setAmountStr(e.target.value)} inputMode="decimal" autoFocus />
         </label>
         <label>
-          Note (optional)
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="UPI / cash / GPay…" />
+          Description
+          <input
+            value={note}
+            required
+            maxLength={200}
+            placeholder="UPI / cash / GPay…"
+            onChange={(e) => {
+              setNote(e.target.value);
+              setNoteTouched(true);
+            }}
+            onBlur={() => setNoteTouched(true)}
+          />
         </label>
+        {showNoteError && noteError && <ErrorBanner message={noteError} />}
         {amountError && <ErrorBanner message={amountError} />}
         {amountPaise != null && !amountError && (
           <p className="muted">Recording {formatPaiseINR(amountPaise)}.</p>
@@ -245,7 +262,11 @@ function SettleModal({ groupId, members, prefill, onClose, onSaved }) {
         <ErrorBanner message={error} />
         <div className="modal-actions">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={amountPaise == null || Boolean(amountError) || busy}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={amountPaise == null || Boolean(amountError) || Boolean(noteError) || busy}
+          >
             {busy ? 'Recording…' : 'Record settlement'}
           </button>
         </div>

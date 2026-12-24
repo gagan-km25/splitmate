@@ -75,14 +75,14 @@ test('settlement validation: self-transfer, non-members, and bad amounts rejecte
   assert.equal(self.status, 400);
 
   const nonMember = await api.post(`/api/groups/${G}/settlements`).set('Authorization', `Bearer ${a.token}`).send({
-    from_user_id: a.id, to_user_id: outsider.id, amount_paise: 100,
+    from_user_id: a.id, to_user_id: outsider.id, amount_paise: 100, note: 'Should fail on membership',
   });
   assert.equal(nonMember.status, 400);
   assert.equal(nonMember.body.error, 'Both users must be members of this group');
 
   for (const amount of [0, -5, 1.5, '100', 9007199254740993]) {
     const r = await api.post(`/api/groups/${G}/settlements`).set('Authorization', `Bearer ${a.token}`).send({
-      from_user_id: c.id, to_user_id: a.id, amount_paise: amount,
+      from_user_id: c.id, to_user_id: a.id, amount_paise: amount, note: 'Bad amount',
     });
     assert.equal(r.status, 400, `amount ${amount}`);
   }
@@ -157,7 +157,7 @@ test('isolation: settlement-detail 404s are identical across nonexistent/non-mem
   const g2 = await createGroup(api, outsider, 'Settle Outsider');
   addMember(api, outsider, g2.id, 's-bhola@t.test');
   const real = await api.post(`/api/groups/${g2.id}/settlements`).set('Authorization', `Bearer ${outsider.token}`).send({
-    from_user_id: b.id, to_user_id: outsider.id, amount_paise: 50,
+    from_user_id: b.id, to_user_id: outsider.id, amount_paise: 50, note: 'Cross-group real settlement',
   });
   assert.equal(real.status, 201);
   const outReal = await api.delete(`/api/groups/${G}/settlements/${real.body.settlement.id}`).set('Authorization', `Bearer ${a.token}`);
@@ -178,4 +178,26 @@ test('settlement body validation catches missing/invalid fields', async () => {
     from_user_id: a.id, to_user_id: b.id, amount_paise: 100, note: 'x'.repeat(201),
   });
   assert.equal(longNote.status, 400);
+});
+
+test('settlement description (note) is required and trimmed', async () => {
+  const base = { from_user_id: a.id, to_user_id: b.id, amount_paise: 100 };
+  const cases = [
+    ['missing', { ...base }, 'note must be a string'],
+    ['empty', { ...base, note: '' }, 'note must be at least 1 character'],
+    ['whitespace-only', { ...base, note: '   ' }, 'note must be at least 1 character'],
+    ['non-string', { ...base, note: 123 }, 'note must be a string'],
+    ['null', { ...base, note: null }, 'note must be a string'],
+  ];
+  for (const [label, body, expected] of cases) {
+    const r = await api.post(`/api/groups/${G}/settlements`).set('Authorization', `Bearer ${a.token}`).send(body);
+    assert.equal(r.status, 400, label);
+    assert.equal(r.body.error, expected, label);
+  }
+
+  const ok = await api.post(`/api/groups/${G}/settlements`).set('Authorization', `Bearer ${a.token}`).send({
+    ...base, amount_paise: 101, note: '  UPI — settled up  ',
+  });
+  assert.equal(ok.status, 201);
+  assert.equal(ok.body.settlement.note, 'UPI — settled up', 'stored value is trimmed');
 });

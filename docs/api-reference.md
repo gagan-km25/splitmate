@@ -160,7 +160,9 @@ Body:
 ```json
 { "from_user_id": 2, "to_user_id": 1, "amount_paise": 7000, "note": "UPI transfer" }
 ```
-→ `201 {"settlement": {...}}`. Validated: distinct (`400`), both are **current** members (`400 {"error":"Both users must be members of this group"}`), `amount_paise` positive safe integer paise (`400`). Balances reflect the transfer immediately (they derive from this ledger).
+→ `201 {"settlement": {...}}`. Validated: distinct (`400`), both are **current** members (`400 {"error":"Both users must be members of this group"}`), `amount_paise` positive safe integer paise (`400`), and **`note` is required** — a string of 1–200 characters after trimming; missing, `null`, non-string, `""`, whitespace-only, and >200-char values all return `400 {"error":"note must be ..."}`. The UI labels this field **“Description”**; the `settlements.note` *column* stays nullable so legacy pre-change rows may display “—” in the ledger. Balances reflect the transfer immediately (they derive from this ledger).
+
+**Dates everywhere are `YYYY-MM-DD`** — request/response bodies, filters, and table cells — and the frontend date inputs are literal `YYYY-MM-DD` text fields with an attached calendar picker, capped at today in `APP_TIMEZONE` via `max`.
 
 ### DELETE /api/groups/:groupId/settlements/:settlementId
 Creator or owner/admin → `204`; other members `403`; everything invisible → `404 {"error":"Settlement not found"}`. Balances revert instantly.

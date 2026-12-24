@@ -1,7 +1,7 @@
 # Test Plan
 
 Command: **`npm test`** (root) → `node --test test/` inside `backend/`.
-Current state: **126 checks, 10 suites, 0 failures** (node:test + supertest, Node 20+).
+Current state: **127 checks, 10 suites, 0 failures** (node:test + supertest, Node 20+).
 
 ## Strategy
 
@@ -19,9 +19,9 @@ Current state: **126 checks, 10 suites, 0 failures** (node:test + supertest, Nod
 1. `test/helpers/env.js` sets `process.env.JWT_SECRET` and `process.env.DB_PATH` before `config.js` is imported; `dotenv/config` (config.js:1) never overrides pre-set variables.
 2. Even with no env at all, `config.js:17-19` falls back to a test-only secret when `NODE_ENV=test`.
 3. `audit.test.js › "suite boots on harness-injected env"` asserts `config.jwtSecret === process.env.JWT_SECRET` (the harness value) and that `config.dbPath` points into a `splitmate-test-*` temp dir — i.e. values from a `.env` file are demonstrably unused.
-4. **Command-line proof**: the suite passes when invoked from a working directory containing no `.env` at all: `node --test backend/test/` from the repo root (which only has `.env.example`) → 126/126 pass.
+4. **Command-line proof**: the suite passes when invoked from a working directory containing no `.env` at all: `node --test backend/test/` from the repo root (which only has `.env.example`) → 127/127 pass.
 
-## Coverage map (126 checks)
+## Coverage map (127 checks)
 
 ### audit.test.js — 25 checks (spec-audit scenarios)
 Worked settlement example: equal-split balances A +200/B −70/C −130 · plan is exactly 2 transfers (B→A 70, C→A 130) · exact-split 40/20 variant reproducing the assignment's −80/−120 with B→A 80, C→A 120 ·
@@ -52,8 +52,8 @@ Equal default-all-members + deterministic remainder · exact with payer override
 ### groups.test.js — 8 checks
 Creator = sole `owner` atomically · list scoping + balances · detail 404 indistinguishable · PATCH role matrix + invisible-group 404 · DELETE owner-only · add-member rules (admin-only, 404 unknown email, 409 duplicate) · removal rules (member 403, member-scoped 404 identical, sole-owner 409, leave 204) · plain members appear in balances.
 
-### settlements.test.js — 8 checks
-Hand-computed balances + sum-zero · greedy transfers settle everyone to 0 · settlement validation (self/non-member/bad amounts) · recording updates balances exactly · deletion permission + revert · balances/analytics/settlements 404 indistinguishability (+ POST) · settlement-detail 404 across nonexistent/non-member/mismatched/real-in-other-group · body validation.
+### settlements.test.js — 9 checks
+Hand-computed balances + sum-zero · greedy transfers settle everyone to 0 · settlement validation (self/non-member/bad amounts) · recording updates balances exactly · deletion permission + revert · balances/analytics/settlements 404 indistinguishability (+ POST) · settlement-detail 404 across nonexistent/non-member/mismatched/real-in-other-group · body validation · **required description**: missing/empty/whitespace-only/non-string/null all 400 with the exact error, and a valid note is trimmed and returned on 201.
 
 ### analytics.test.js — 6 checks
 Exact totals · category aggregation order · local-calendar month bucketing · paid-vs-share stats · empty-group zeros · query-param validation.
