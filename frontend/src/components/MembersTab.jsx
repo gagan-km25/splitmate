@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Trash2, UserPlus } from 'lucide-react';
 import { api } from '../api.js';
-import { RoleBadge, ErrorBanner } from './ui.jsx';
+import { Avatar, RoleBadge, ErrorBanner } from './ui.jsx';
 
 export default function MembersTab({ groupId, members, me, myRole, onChanged }) {
   const [email, setEmail] = useState('');
@@ -96,8 +96,11 @@ export default function MembersTab({ groupId, members, me, myRole, onChanged }) 
             {members.map((m) => (
               <tr key={m.id}>
                 <td className="strong">
-                  {m.name}
-                  {m.id === me.id && <span className="muted"> (you)</span>}
+                  <span className="payer-cell">
+                    <Avatar name={m.name} size={28} />
+                    {m.name}
+                    {m.id === me.id && <span className="muted"> (you)</span>}
+                  </span>
                 </td>
                 <td className="muted">{m.email}</td>
                 <td><RoleBadge role={m.role} /></td>

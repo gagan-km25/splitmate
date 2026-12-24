@@ -10,7 +10,7 @@ import {
   splitPercentPaise,
   MoneyError,
 } from '../utils/money.js';
-import { Modal, Spinner, EmptyState, ErrorBanner, DateInput, todayLocal } from './ui.jsx';
+import { Modal, Spinner, EmptyState, ErrorBanner, DateInput, Avatar, CategoryChip, todayLocal } from './ui.jsx';
 
 export const CATEGORIES = [
   'Food',
@@ -171,8 +171,13 @@ export default function ExpensesTab({ groupId, members, myRole, me, onChanged })
                 <tr key={e.id}>
                   <td className="nowrap">{e.expense_date}</td>
                   <td>{e.description}</td>
-                  <td><span className="chip">{e.category}</span></td>
-                  <td>{e.payer_name}</td>
+                  <td><CategoryChip category={e.category} /></td>
+                  <td className="nowrap">
+                    <span className="payer-cell">
+                      <Avatar name={e.payer_name} size={24} />
+                      {e.payer_name}
+                    </span>
+                  </td>
                   <td className="num strong">{formatPaiseINR(e.amount_paise)}</td>
                   <td className="num muted">{e.my_share_paise == null ? '—' : formatPaiseINR(e.my_share_paise)}</td>
                   <td className="nowrap">
@@ -466,7 +471,7 @@ function ExpenseModal({ groupId, members, me, expense, onClose, onSaved }) {
         {dateError && <ErrorBanner message={dateError} />}
         {splitError && <ErrorBanner message={splitError} />}
         {amountPaise != null && !splitError && shares && (
-          <p className="muted">
+          <p className="muted split-summary">
             {formatPaiseINR(amountPaise)} ({amountPaise} paise) splits into{' '}
             {[...shares.entries()].map(([uid, p]) => `${members.find((m) => m.id === uid)?.name}: ${formatPaiseINR(p)} (${p} paise)`).join(', ')}
           </p>

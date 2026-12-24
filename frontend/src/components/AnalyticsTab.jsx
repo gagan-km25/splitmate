@@ -14,11 +14,25 @@ import {
   YAxis,
   CartesianGrid,
 } from 'recharts';
+import { Wallet, Receipt, Globe } from 'lucide-react';
 import { api } from '../api.js';
 import { formatPaiseINR } from '../utils/money.js';
 import { Spinner, EmptyState, ErrorBanner } from './ui.jsx';
 
 const PALETTE = ['#818cf8', '#34d399', '#fbbf24', '#f87171', '#38bdf8', '#c084fc', '#2dd4bf', '#fb923c'];
+
+// Theme-aware tooltip: CSS variables keep it in-sync with light/dark mode.
+const TOOLTIP_PROPS = {
+  contentStyle: {
+    background: 'var(--card)',
+    border: '1px solid var(--border)',
+    borderRadius: 10,
+    boxShadow: 'var(--shadow-md)',
+    color: 'var(--text)',
+  },
+  itemStyle: { color: 'var(--text)' },
+  labelStyle: { color: 'var(--text-muted)', fontWeight: 600 },
+};
 
 const rupeeTick = (value) => `₹${(value / 100).toLocaleString('en-IN')}`;
 const rupeeTooltip = (value, name) => [formatPaiseINR(value), name];
@@ -54,15 +68,24 @@ export default function AnalyticsTab({ groupId }) {
     <section>
       <div className="kpi-row">
         <div className="kpi">
-          <span className="kpi-label">Total spend</span>
+          <div className="kpi-head">
+            <span className="kpi-icon"><Wallet size={16} /></span>
+            <span className="kpi-label">Total spend</span>
+          </div>
           <span className="kpi-value">{formatPaiseINR(data.total_spend_paise)}</span>
         </div>
         <div className="kpi">
-          <span className="kpi-label">Expenses</span>
+          <div className="kpi-head">
+            <span className="kpi-icon"><Receipt size={16} /></span>
+            <span className="kpi-label">Expenses</span>
+          </div>
           <span className="kpi-value">{data.expense_count}</span>
         </div>
         <div className="kpi">
-          <span className="kpi-label">Timezone</span>
+          <div className="kpi-head">
+            <span className="kpi-icon"><Globe size={16} /></span>
+            <span className="kpi-label">Timezone</span>
+          </div>
           <span className="kpi-value kpi-small">{data.timezone}</span>
         </div>
       </div>
@@ -78,14 +101,15 @@ export default function AnalyticsTab({ groupId }) {
                 nameKey="category"
                 innerRadius={60}
                 outerRadius={100}
-                paddingAngle={2}
+                paddingAngle={3}
+                cornerRadius={6}
               >
                 {data.category_breakdown.map((entry, i) => (
                   <Cell key={entry.category} fill={PALETTE[i % PALETTE.length]} />
                 ))}
               </Pie>
-              <Tooltip formatter={rupeeTooltip} />
-              <Legend />
+              <Tooltip formatter={rupeeTooltip} {...TOOLTIP_PROPS} />
+              <Legend iconType="circle" />
             </PieChart>
           </ResponsiveContainer>
         </div>
@@ -97,8 +121,16 @@ export default function AnalyticsTab({ groupId }) {
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="month" stroke="var(--text-muted)" />
               <YAxis tickFormatter={rupeeTick} stroke="var(--text-muted)" width={90} />
-              <Tooltip formatter={rupeeTooltip} />
-              <Line type="monotone" dataKey="total_paise" name="Spend" stroke="#818cf8" strokeWidth={2} dot />
+              <Tooltip formatter={rupeeTooltip} {...TOOLTIP_PROPS} />
+              <Line
+                type="monotone"
+                dataKey="total_paise"
+                name="Spend"
+                stroke="#818cf8"
+                strokeWidth={2.5}
+                dot={{ r: 3, strokeWidth: 0, fill: '#818cf8' }}
+                activeDot={{ r: 5 }}
+              />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -110,10 +142,10 @@ export default function AnalyticsTab({ groupId }) {
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="name" stroke="var(--text-muted)" />
               <YAxis tickFormatter={rupeeTick} stroke="var(--text-muted)" width={90} />
-              <Tooltip formatter={rupeeTooltip} cursor={{ fill: 'var(--hover)' }} />
-              <Legend />
-              <Bar dataKey="paid_paise" name="Paid" fill="#34d399" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="share_paise" name="Share" fill="#fbbf24" radius={[4, 4, 0, 0]} />
+              <Tooltip formatter={rupeeTooltip} cursor={{ fill: 'var(--hover)' }} {...TOOLTIP_PROPS} />
+              <Legend iconType="circle" />
+              <Bar dataKey="paid_paise" name="Paid" fill="#34d399" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="share_paise" name="Share" fill="#fbbf24" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Users, LogOut, ChevronRight } from 'lucide-react';
+import { Plus, TrendingUp, TrendingDown, Users, LogOut, ChevronRight } from 'lucide-react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { formatPaiseINR } from '../utils/money.js';
-import { ErrorBanner, Modal, Spinner, EmptyState, ThemeToggle, RoleBadge } from './ui.jsx';
+import { Avatar, ErrorBanner, Modal, Spinner, EmptyState, ThemeToggle, RoleBadge } from './ui.jsx';
 import ChangePasswordButton from './ChangePasswordButton.jsx';
 
 export default function Dashboard() {
@@ -52,15 +52,24 @@ export default function Dashboard() {
 
         <div className="kpi-row">
           <div className="kpi kpi-positive">
-            <span className="kpi-label">You are owed</span>
+            <div className="kpi-head">
+              <span className="kpi-icon kpi-icon-ok"><TrendingUp size={16} /></span>
+              <span className="kpi-label">You are owed</span>
+            </div>
             <span className="kpi-value">{formatPaiseINR(owedToMe)}</span>
           </div>
           <div className="kpi kpi-negative">
-            <span className="kpi-label">You owe</span>
+            <div className="kpi-head">
+              <span className="kpi-icon kpi-icon-danger"><TrendingDown size={16} /></span>
+              <span className="kpi-label">You owe</span>
+            </div>
             <span className="kpi-value">{formatPaiseINR(iOwe)}</span>
           </div>
           <div className="kpi">
-            <span className="kpi-label">Groups</span>
+            <div className="kpi-head">
+              <span className="kpi-icon"><Users size={16} /></span>
+              <span className="kpi-label">Groups</span>
+            </div>
             <span className="kpi-value">{groups ? groups.length : '…'}</span>
           </div>
         </div>
@@ -75,7 +84,10 @@ export default function Dashboard() {
           {(groups ?? []).map((g) => (
             <a key={g.id} className="group-card" href={`#/group/${g.id}`}>
               <div className="group-card-head">
-                <h3>{g.name}</h3>
+                <span className="payer-cell">
+                  <Avatar name={g.name} size={34} />
+                  <h3>{g.name}</h3>
+                </span>
                 <RoleBadge role={g.my_role} />
               </div>
               {g.description && <p className="muted clamp">{g.description}</p>}
@@ -83,7 +95,11 @@ export default function Dashboard() {
                 <span className="chip">
                   <Users size={13} /> {g.member_count}
                 </span>
-                <span className={`balance ${g.my_balance_paise > 0 ? 'pos' : g.my_balance_paise < 0 ? 'neg' : ''}`}>
+                <span
+                  className={`status-pill ${
+                    g.my_balance_paise > 0 ? 'pos' : g.my_balance_paise < 0 ? 'neg' : 'neutral'
+                  }`}
+                >
                   {g.my_balance_paise === 0
                     ? 'Settled up'
                     : g.my_balance_paise > 0

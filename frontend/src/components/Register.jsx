@@ -35,7 +35,10 @@ export default function Register() {
     <div className="auth-wrap">
       <div className="auth-card">
         <div className="auth-top">
-          <span className="logo">₹</span>
+          <span className="brand-lockup">
+            <span className="logo">₹</span>
+            <span className="brand-name">SplitMate</span>
+          </span>
           <ThemeToggle />
         </div>
         <h1>Create your account</h1>

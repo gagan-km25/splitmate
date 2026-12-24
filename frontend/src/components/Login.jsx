@@ -37,7 +37,10 @@ export default function Login() {
     <div className="auth-wrap">
       <div className="auth-card">
         <div className="auth-top">
-          <span className="logo">₹</span>
+          <span className="brand-lockup">
+            <span className="logo">₹</span>
+            <span className="brand-name">SplitMate</span>
+          </span>
           <ThemeToggle />
         </div>
         <h1>Sign in to SplitMate</h1>
@@ -79,8 +82,8 @@ export default function Login() {
         </p>
         <div className="demo-box">
           <strong>Demo login</strong>
-          <code>aarav@demo.in</code> / <code>Demo@1234!</code>
-          <span className="muted">(seed with <code>npm run seed</code>)</span>
+          <code>aarav@demo.in</code> · <code>Demo@1234!</code>
+          <span className="demo-caption">(run <code>npm run seed</code>)</span>
         </div>
       </div>
     </div>

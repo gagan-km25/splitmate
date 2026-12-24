@@ -87,6 +87,54 @@ function MoonGlyph() {
 
 // "Today" in the backend's default APP_TIMEZONE (Asia/Kolkata), so the UI's
 // date caps and defaults match server-side validation exactly.
+// Deterministic initial-monogram avatar: same name → same hue, always.
+const AVATAR_HUES = [222, 258, 288, 340, 12, 32, 152, 178, 205, 42];
+
+export function Avatar({ name, size = 28 }) {
+  const text = String(name ?? '?').trim();
+  const parts = text.split(/\s+/).filter(Boolean);
+  const initials = ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
+  let hash = 0;
+  for (const ch of text) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+  const hue = AVATAR_HUES[hash % AVATAR_HUES.length];
+  return (
+    <span
+      className="avatar"
+      style={{ width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.38)), '--av-h': hue }}
+      aria-hidden="true"
+    >
+      {initials.slice(0, 2)}
+    </span>
+  );
+}
+
+const CATEGORY_HUES = {
+  Food: 24,
+  Groceries: 138,
+  Rent: 258,
+  Utilities: 198,
+  Transport: 40,
+  Travel: 172,
+  Stay: 322,
+  Shopping: 282,
+  Entertainment: 350,
+  Health: 8,
+  Celebration: 48,
+  Other: 222,
+};
+
+export function CategoryChip({ category }) {
+  const known = Object.prototype.hasOwnProperty.call(CATEGORY_HUES, category);
+  return (
+    <span
+      className={`chip category-chip${known ? '' : ' category-unknown'}`}
+      style={{ '--cat-h': known ? CATEGORY_HUES[category] : 222 }}
+    >
+      {category}
+    </span>
+  );
+}
+
 export function todayLocal() {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',

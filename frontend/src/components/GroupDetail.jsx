@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Receipt, Scale, BarChart3, Users } from 'lucide-react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Spinner, ErrorBanner, RoleBadge, ThemeToggle } from './ui.jsx';
@@ -10,10 +10,10 @@ import AnalyticsTab from './AnalyticsTab.jsx';
 import MembersTab from './MembersTab.jsx';
 
 const TABS = [
-  { key: 'expenses', label: 'Expenses' },
-  { key: 'balances', label: 'Balances & Settle Up' },
-  { key: 'analytics', label: 'Analytics' },
-  { key: 'members', label: 'Members' },
+  { key: 'expenses', label: 'Expenses', icon: Receipt },
+  { key: 'balances', label: 'Balances & Settle Up', icon: Scale },
+  { key: 'analytics', label: 'Analytics', icon: BarChart3 },
+  { key: 'members', label: 'Members', icon: Users },
 ];
 
 export default function GroupDetail({ groupId }) {
@@ -76,7 +76,7 @@ export default function GroupDetail({ groupId }) {
                   className={`tab ${tab === t.key ? 'active' : ''}`}
                   onClick={() => setTab(t.key)}
                 >
-                  {t.label}
+                  <t.icon size={15} /> {t.label}
                 </button>
               ))}
             </div>

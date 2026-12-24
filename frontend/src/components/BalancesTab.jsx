@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2, ArrowRight } from 'lucide-react';
 import { api } from '../api.js';
 import { formatPaiseINR, paiseToRupeeString, parseRupeesToPaise } from '../utils/money.js';
-import { Modal, Spinner, EmptyState, ErrorBanner } from './ui.jsx';
+import { Avatar, Modal, Spinner, EmptyState, ErrorBanner } from './ui.jsx';
 
 export default function BalancesTab({ groupId, members, me, isAdmin, onChanged }) {
   const [data, setData] = useState(null);
@@ -43,13 +43,20 @@ export default function BalancesTab({ groupId, members, me, isAdmin, onChanged }
           <div className="balance-list">
             {data.balances.map((b) => (
               <div key={b.user_id} className="balance-row">
-                <span className="balance-name">{b.name}</span>
-                <div className="bar-track">
-                  <div
-                    className={`bar-fill ${b.balance_paise >= 0 ? 'pos' : 'neg'}`}
-                    style={{ width: `${Math.max(2, (Math.abs(b.balance_paise) / maxAbs) * 100)}%` }}
-                  />
-                </div>
+                <span className="balance-name">
+                  <Avatar name={b.name} size={28} />
+                  {b.name}
+                </span>
+                {b.balance_paise === 0 ? (
+                  <span className="balance-zero"><span className="zero-dot" /> settled up</span>
+                ) : (
+                  <div className="bar-track">
+                    <div
+                      className={`bar-fill ${b.balance_paise > 0 ? 'pos' : 'neg'}`}
+                      style={{ width: `${Math.max(2, (Math.abs(b.balance_paise) / maxAbs) * 100)}%` }}
+                    />
+                  </div>
+                )}
                 <span className={`num ${b.balance_paise > 0 ? 'pos-text' : b.balance_paise < 0 ? 'neg-text' : 'muted'}`}>
                   {formatPaiseINR(b.balance_paise)}
                 </span>
@@ -64,8 +71,10 @@ export default function BalancesTab({ groupId, members, me, isAdmin, onChanged }
             <div className="transfer-list">
               {data.suggested_transfers.map((t, i) => (
                 <div key={i} className="transfer-row">
-                  <span>
-                    <strong>{t.from_name}</strong> pays <strong>{t.to_name}</strong>
+                  <span className="transfer-flow">
+                    <strong>{t.from_name}</strong>
+                    <ArrowRight size={15} className="transfer-arrow" />
+                    <strong>{t.to_name}</strong>
                   </span>
                   <span className="strong">{formatPaiseINR(t.amount_paise)}</span>
                   <button
@@ -97,8 +106,7 @@ export default function BalancesTab({ groupId, members, me, isAdmin, onChanged }
                 <thead>
                   <tr>
                     <th>Date</th>
-                    <th>From</th>
-                    <th>To</th>
+                    <th>From → To</th>
                     <th className="num">Amount</th>
                     <th>Description</th>
                     <th />
@@ -110,8 +118,13 @@ export default function BalancesTab({ groupId, members, me, isAdmin, onChanged }
                     return (
                       <tr key={s.id}>
                         <td className="nowrap">{s.settled_at.slice(0, 10)}</td>
-                        <td>{s.from_name}</td>
-                        <td>{s.to_name}</td>
+                        <td className="nowrap">
+                          <span className="transfer-flow">
+                            {s.from_name}
+                            <ArrowRight size={13} className="transfer-arrow" />
+                            {s.to_name}
+                          </span>
+                        </td>
                         <td className="num strong">{formatPaiseINR(s.amount_paise)}</td>
                         <td className="muted">{s.note || '—'}</td>
                         <td>

@@ -31,7 +31,10 @@ export function ForgotPasswordForm({ onBack }) {
     <div className="auth-wrap">
       <div className="auth-card">
         <div className="auth-top">
-          <span className="logo">₹</span>
+          <span className="brand-lockup">
+            <span className="logo">₹</span>
+            <span className="brand-name">SplitMate</span>
+          </span>
           <ThemeToggle />
         </div>
         <h1>Forgot password</h1>
@@ -114,7 +117,10 @@ export function ResetPasswordPage() {
     <div className="auth-wrap">
       <div className="auth-card">
         <div className="auth-top">
-          <span className="logo">₹</span>
+          <span className="brand-lockup">
+            <span className="logo">₹</span>
+            <span className="brand-name">SplitMate</span>
+          </span>
           <ThemeToggle />
         </div>
         <h1>Set a new password</h1>
