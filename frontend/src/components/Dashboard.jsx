@@ -10,12 +10,11 @@ import {
   Search,
   X,
   Bell,
-  ArrowRight,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { formatPaiseINR, paiseToRupeeString } from '../utils/money.js';
-import { Avatar, ErrorBanner, Modal, Spinner, EmptyState, ThemeToggle, todayLocal } from './ui.jsx';
+import { Avatar, ErrorBanner, Modal, Spinner, EmptyState, ThemeToggle, RoleBadge } from './ui.jsx';
 import ChangePasswordButton from './ChangePasswordButton.jsx';
 import { SettleModal } from './BalancesTab.jsx';
 
